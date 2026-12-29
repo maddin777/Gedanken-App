@@ -2,41 +2,49 @@ package de.martin.gedanken.speech
 
 import android.content.Context
 import android.content.Intent
+import android.media.AudioFormat
 import android.os.Build
 import android.os.Bundle
+import android.os.ParcelFileDescriptor
 import android.speech.ModelDownloadListener
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import android.system.ErrnoException
+import android.system.Os
+import android.system.OsConstants
 import android.util.Log
 
 /**
  * Erkennung auf dem Gerät, geprüft in docs/sprachprobe.md. Ins Android-Protokoll kommen nur Abläufe und
  * Fehlercodes, nie der gesprochene Text.
  */
-class AndroidSpeechInput(private val context: Context) : SpeechInput {
+class AndroidRecognizer(private val context: Context) : Recognizer {
 
     private var recognizer: SpeechRecognizer? = null
+    private var readEnd: ParcelFileDescriptor? = null
 
-    override fun start(onEvent: (SpeechEvent) -> Unit) {
-        cancel()
-        val created = createRecognizer()
-        if (created == null) {
-            onEvent(SpeechEvent.Failed(SpeechFailure.NO_RECOGNIZER))
-            return
-        }
+    override fun start(onLevel: () -> Unit, onEvent: (SpeechEvent) -> Unit): AudioSink? {
+        destroy()
+        val created = createRecognizer() ?: return null
         recognizer = created
-        created.setRecognitionListener(Listener(onEvent))
-        created.startListening(recognizeIntent())
+        val (read, write) = ParcelFileDescriptor.createPipe()
+        readEnd = read
+        created.setRecognitionListener(Listener(onReady = ::closeReadEnd, onLevel, onEvent))
+        created.startListening(recognizeIntent().withAudioFrom(read))
+        return PipeSink(write)
     }
 
-    override fun stop() {
-        recognizer?.stopListening()
-    }
-
-    override fun cancel() {
+    override fun destroy() {
         recognizer?.destroy()
         recognizer = null
+        closeReadEnd()
+    }
+
+    /** Erst wenn der Dienst seine Kopie hat. Bliebe diese hier offen, fiele nicht auf, dass er nicht mehr liest. */
+    private fun closeReadEnd() {
+        readEnd?.close()
+        readEnd = null
     }
 
     override fun loadModel(onResult: (ModelLoad) -> Unit) {
@@ -73,15 +81,38 @@ class AndroidSpeechInput(private val context: Context) : SpeechInput {
         .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "de-DE")
         .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
         .putExtra(RecognizerIntent.EXTRA_ENABLE_FORMATTING, RecognizerIntent.FORMATTING_OPTIMIZE_QUALITY)
-        // Über Sprechpausen hinweg weiterhören: Die Sitzung endet erst nach so viel Stille.
-        .putExtra(
-            RecognizerIntent.EXTRA_SEGMENTED_SESSION,
-            RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS,
-        )
-        .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 5_000)
 
-    private class Listener(private val onEvent: (SpeechEvent) -> Unit) : RecognitionListener {
-        override fun onReadyForSpeech(params: Bundle?) = onEvent(SpeechEvent.Ready)
+    /** Die Sitzung läuft über Sprechpausen hinweg und endet genau dann, wenn die App den Strom schließt. */
+    private fun Intent.withAudioFrom(read: ParcelFileDescriptor) = this
+        .putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE, read)
+        .putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_CHANNEL_COUNT, 1)
+        .putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_ENCODING, AudioFormat.ENCODING_PCM_16BIT)
+        .putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_SAMPLING_RATE, PhoneMicrophone.SAMPLE_RATE)
+        .putExtra(RecognizerIntent.EXTRA_SEGMENTED_SESSION, RecognizerIntent.EXTRA_AUDIO_SOURCE)
+
+    /** Schreibt, ohne je zu warten: Ein ladender Erkenner liest lange nicht. */
+    private class PipeSink(private val write: ParcelFileDescriptor) : AudioSink {
+        init {
+            Os.fcntlInt(write.fileDescriptor, OsConstants.F_SETFL, OsConstants.O_NONBLOCK)
+        }
+
+        override fun write(bytes: ByteArray, offset: Int, count: Int): Int = try {
+            Os.write(write.fileDescriptor, bytes, offset, count)
+        } catch (e: ErrnoException) {
+            if (e.errno == OsConstants.EAGAIN) 0 else -1
+        }
+
+        override fun close() = write.close()
+    }
+
+    private class Listener(
+        private val onReady: () -> Unit,
+        private val onLevel: () -> Unit,
+        private val onEvent: (SpeechEvent) -> Unit,
+    ) : RecognitionListener {
+        /** Heißt nur, dass der Dienst den Auftrag hat. Er meldet sich bereit, während er noch lädt. */
+        override fun onReadyForSpeech(params: Bundle?) = onReady()
+        override fun onRmsChanged(rmsdB: Float) = onLevel()
         override fun onPartialResults(partialResults: Bundle?) = onEvent(SpeechEvent.Partial(partialResults.bestText()))
         override fun onSegmentResults(segmentResults: Bundle) = onEvent(SpeechEvent.Segment(segmentResults.bestText()))
 
@@ -104,7 +135,6 @@ class AndroidSpeechInput(private val context: Context) : SpeechInput {
 
         override fun onBeginningOfSpeech() = Unit
         override fun onEndOfSpeech() = Unit
-        override fun onRmsChanged(rmsdB: Float) = Unit
         override fun onBufferReceived(buffer: ByteArray?) = Unit
         override fun onEvent(eventType: Int, params: Bundle?) = Unit
 

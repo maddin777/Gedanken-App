@@ -18,6 +18,12 @@ sealed interface SpeechEvent {
     /** Das Mikrofon ist offen. */
     data object Ready : SpeechEvent
 
+    /**
+     * Alles bisher Gesprochene ist beim Erkenner, und er arbeitet. Kommt einmal bei offenem Mikrofon und noch einmal
+     * nach [SpeechInput.stop]. Vorher sagt fehlender Text nichts aus, denn der Erkenner lädt vielleicht noch.
+     */
+    data object CaughtUp : SpeechEvent
+
     /** Zwischenstand des laufenden Teils, ersetzt den vorigen Zwischenstand. */
     data class Partial(val text: String) : SpeechEvent
 

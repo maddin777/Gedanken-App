@@ -80,7 +80,11 @@ class CaptureLaunchTest {
 
     /** Offene Bildschirme lassen sonst spätere Compose-Tests im selben Prozess hängen (ListScreenTest, 60 s). */
     @After
-    fun closeAll() = opened.forEach { it.close() }
+    fun closeAll() {
+        opened.forEach { it.close() }
+        // Liegen gebliebene Nachrichten der Oberfläche verwirft Robolectric beim Testwechsel, dann wird Compose nie fertig.
+        wait()
+    }
 
     private fun <A : Activity> open(activity: Class<A>, intent: Intent): ActivityController<A> =
         Robolectric.buildActivity(activity, intent).also { opened += it }.setup()
@@ -100,6 +104,7 @@ class CaptureLaunchTest {
 
     private fun speak(text: String) {
         listening.single().emit(SpeechEvent.Ready)
+        listening.single().emit(SpeechEvent.CaughtUp)
         listening.single().emit(SpeechEvent.Partial(text))
     }
 
@@ -159,6 +164,23 @@ class CaptureLaunchTest {
         wait()
         assertEquals(listOf("geheimer Eintrag", "halber Satz"), texts)
         assertTrue(listening.isEmpty())
+        assertTrue(capture.get().isFinishing)
+    }
+
+    @Test
+    fun `gleich nach dem Sprechen weggelegt, wird es noch erkannt und gespeichert`() {
+        keyguard.setKeyguardLocked(true)
+        val capture = openByTile()
+        val speech = listening.single()
+        speech.emit(SpeechEvent.Ready)
+        capture.pause().stop()
+        wait()
+        assertEquals("das Mikrofon ist zu", 1, speech.stops)
+        assertFalse(capture.get().isFinishing)
+        speech.emit(SpeechEvent.Segment("schnell"))
+        speech.emit(SpeechEvent.Finished)
+        wait()
+        assertEquals(listOf("geheimer Eintrag", "schnell"), texts)
         assertTrue(capture.get().isFinishing)
     }
 

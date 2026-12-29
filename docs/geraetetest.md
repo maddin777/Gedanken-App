@@ -57,3 +57,40 @@ Wartezeit aus Runde 2 hilft deshalb nicht. Ist das Modell einmal geladen, sollte
 Noch offen: Warum das Mikrofon genau nach 5 s schließt. Möglich ist die von der App eingestellte Stille-Länge von 5 s. Die
 20 s sind nur einmal gemessen, in Runde 2 scheiterte noch eine Aufnahme 34 s nach der ersten. Das Problem kann auch ohne
 Neustart auftreten, wenn Android den Erkenner beendet hat, etwa bei der leeren Aufnahme vom 29.12.2026, 20:34:48.
+
+## Umbau nach Runde 3: Die App nimmt selbst auf
+
+Entscheidung des Nutzers: Die App nimmt den Ton selbst auf und reicht ihn an den Erkenner weiter. Der Ton liegt nur im
+Arbeitsspeicher, nie in einer Datei. Lädt der Erkenner noch, wartet der Ton und wird nachgeliefert.
+
+**Messungen am Pixel** (30 s Ton mit sieben Sätzen einer Computerstimme, ohne Mikrofon):
+
+| Liefertempo | Ergebnis |
+|---|---|
+| 2-fach, 4-fach | alle sieben Sätze vollständig |
+| 8-fach, 16-fach, alles auf einmal | ganze Sätze fehlen |
+| 1 s Vorlauf, tröpfeln bis zum ersten Pegel, dann 3-fach | alle sieben Sätze, dreimal, auch bei entladenem Erkenner |
+| 3,5 s Stau auf einmal, dann 3-fach | alle sieben Sätze |
+
+Auf 0,2 s Ton allein meldete sich der entladene Erkenner 60 s lang nicht. Der Strom darf beim Laden also nie ganz stehen.
+
+**Ganzer Ablauf mit echtem Erkenner** (`SpeechOnDeviceProbe`, das Mikrofon spielt die Sätze ab, 29.12.2026, 23:14 bis 23:17):
+
+| Probe | Ergebnis |
+|---|---|
+| Zwei Sätze mit 4 s Pause | bestanden, wortgleich als ein Eintrag |
+| App verlassen, bevor ein Wort erkannt ist | bestanden, bei 0 Zeichen verlassen, "Milch kaufen?" gespeichert |
+| Zweite Aufnahme beginnt, während die erste noch nicht erkannt ist | bestanden, die zweite hört sofort zu, beide Texte vollständig |
+| Zweite Aufnahme gleich nach Abbruch der ersten (23:06, Stand davor) | bestanden, Fehler 11 abgefangen |
+
+Gibt der Erkenner auf, bevor er gearbeitet hat, bekommt er den ganzen Ton ein zweites Mal. Das ist nur mit der Attrappe
+geprüft, am Pixel trat es mit dem neuen Weg bisher nicht auf.
+
+So läuft die Probe erneut (nie `connectedAndroidTest`, das löscht die App samt Einträgen):
+`gradlew assembleDebugAndroidTest`, dann `adb install -r -t` mit der APK aus `app/build/outputs/apk/androidTest/debug`, dann
+`adb shell am instrument -w de.martin.gedanken.test/androidx.test.runner.AndroidJUnitRunner`.
+
+## Runde 4
+
+Der Umbau ersetzt den Aufnahmeweg. Kachel, Sperrbildschirm und Flugmodus sind deshalb noch einmal zu prüfen, jetzt mit
+echtem Mikrofon, danach der Neustart. Noch offen.

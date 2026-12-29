@@ -60,8 +60,8 @@ private fun ColumnScope.Listening(state: CaptureState.Listening, actions: Captur
     Title(
         when {
             state.finishing -> R.string.capture_finishing
+            state.micReady && state.slow -> R.string.capture_loading
             state.micReady -> R.string.capture_listening
-            state.slow -> R.string.capture_loading
             else -> R.string.capture_starting
         },
     )
@@ -70,7 +70,7 @@ private fun ColumnScope.Listening(state: CaptureState.Listening, actions: Captur
     SmallButton(R.string.capture_type, actions.onType)
 }
 
-/** Vorher gäbe es nichts zu beenden, und ein Tipp auf "Fertig" bräche das Laden ab. */
+/** Vorher gäbe es nichts zu beenden, und die Aufnahme wäre leer. */
 private val CaptureState.Listening.hearing get() = micReady || text.isNotEmpty()
 
 @Composable

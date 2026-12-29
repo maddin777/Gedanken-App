@@ -3,7 +3,7 @@
     <string name="app_name">Gedanken</string>
 
     <string name="capture_starting">Mikrofon startet …</string>
-    <string name="capture_loading">Die Spracherkennung lädt noch. Bitte kurz warten.</string>
+    <string name="capture_loading">Ich höre zu. Der Text kommt gleich …</string>
     <string name="capture_listening">Ich höre zu …</string>
     <string name="capture_finishing">Moment …</string>
     <string name="capture_finish">Fertig</string>

@@ -5,8 +5,11 @@
 
 ## Aktuell
 Vertrag ist seit 29.12.2026 `aktiv`. Einheiten 1 bis 6 sind fertig. Die App nimmt auf, speichert selbst, zeigt die Liste
-und hat eine Kachel. Sie ist auf dem Pixel installiert, die Kachel muss der Nutzer noch in die Schnelleinstellungen ziehen.
-Als Nächstes Einheit 7 (Gerätetest, Haltepunkt), sobald der Nutzer das Startzeichen gibt.
+und hat eine Kachel. Sie ist auf dem Pixel installiert, die Kachel ist eingerichtet.
+Einheit 7 (Gerätetest, Haltepunkt) läuft. Seit dem Umbau nimmt die App selbst auf (`BufferedSpeechInput`), deshalb gelten die
+früheren Ergebnisse für Kachel, Sperrbildschirm und Flugmodus nicht mehr. Es fehlt Runde 4 mit dem Nutzer und echtem
+Mikrofon: diese drei, danach der Neustart. Auf dem Pixel liegt solange das Test-Paket `de.martin.gedanken.test`, am Ende
+nur dieses entfernen, nie `de.martin.gedanken`.
 Nach gewollten Änderungen am Aussehen Soll-Bilder neu aufnehmen (`gradlew testDebugUnitTest -PneueBilder`) und ansehen.
 In der Datenbank auf dem Handy stehen schon echte Einträge des Nutzers: nur mit `adb install -r` aktualisieren, nie
 deinstallieren oder App-Daten löschen.
@@ -50,6 +53,17 @@ Fehlersuche am Gerät: `adb logcat -s Gedanken` mitlaufen lassen (Abläufe ohne 
   Am Gerät noch nicht geprüft: Kachel antippen, gesperrtes Handy, zweite Aufnahme während einer laufenden (Einheit 7).
 
 ## Entscheidungen
+- 29.12.2026: Für Einheit 8 ansehen: (1) "Tippen" während des Ladens verwirft schon Gesprochenes. (2) "Zurück" während des
+  Ladens lässt "Moment …" bis zu 90 s stehen. (3) Scheitert eine alte Aufnahme, während schon die nächste angefordert ist,
+  fehlt die Meldung. (4) Wer mit Text auf dem Schirm geht, verliert womöglich das letzte Wort.
+- 29.12.2026: Die App nimmt selbst auf und puffert den Ton im Arbeitsspeicher (Entscheidung des Nutzers), weil der Erkenner
+  nach einem Neustart lange lädt. Nachgeliefert wird höchstens mit 3-fachem Tempo, ab 8-fach fehlen Sätze (gemessen).
+  Stille zählt erst, wenn der Erkenner auf dem Stand ist. Belege in docs/geraetetest.md.
+- 29.12.2026: Beim Verlassen der App geht das Mikrofon sofort zu, das schon Gesprochene wird aber noch erkannt. Vorher ging
+  verloren, was in den ersten Sekunden gesagt war. Restrisiko: Beendet Android die App, während der Erkenner noch lädt, ist
+  der Ton weg, denn er wird nie als Datei gespeichert.
+- 29.12.2026: Der 60-s-Hänger in ListScreenTest kam wieder. Eigentliche Ursache: Beim Schließen liegen gebliebene Nachrichten
+  der Oberfläche. `closeAll` arbeitet sie jetzt ab (0 von 4 Läufen hängen, ohne das wieder reproduzierbar).
 - 29.12.2026: Die Kachel hat einen eigenen Bildschirm in eigener Aufgabe. Er kennt die Liste nicht, sie kann also über der
   Sperre nicht erscheinen. Entsperrt öffnet sich nach dem Speichern die Liste, gesperrt steht 2 s "Gespeichert" da.
 - 29.12.2026: Mikrofon nur über `GedankenApp.record`. Startet ein zweiter Bildschirm eine Aufnahme, wird die laufende vorher
@@ -110,7 +124,8 @@ Fehlersuche am Gerät: `adb logcat -s Gedanken` mitlaufen lassen (Abläufe ohne 
 ## Blockiert
 - 29.12.2026, Einheit 7: Nach einem Neustart des Handys geht die erste Aufnahme verloren, auch nach einem Korrekturversuch
   (zweimal gesehen, deshalb angehalten). Der Erkenner meldet "bereit", lädt das Sprachmodell aber noch (einmal gemessen:
-  20 s) und schließt nach 5 s das Mikrofon, Grund dafür unklar. Belege in docs/geraetetest.md, Runde 3. Der Nutzer entscheidet über den Weg.
+  20 s) und schließt nach 5 s das Mikrofon, Grund dafür unklar. Belege in docs/geraetetest.md, Runde 3. Der Nutzer
+  hat sich für den eigenen Tonpuffer entschieden, umgesetzt. Erledigt, sobald die Neustart-Probe in Runde 4 besteht.
 
 ## Archiv (Plaene abgeschlossener Vertraege)
 <!-- Ausserhalb von "## Plan", damit die Harness alte abgehakte Einheiten nicht als Haltepunkt des

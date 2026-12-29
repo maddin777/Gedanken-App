@@ -83,7 +83,7 @@ class ScreenshotTest {
     }
 
     @Test
-    fun erkennerLaedt() = shot("erkenner-laedt-hell") { CaptureScreen(CaptureState.Listening(slow = true), noActions) }
+    fun erkennerLaedt() = shot("erkenner-laedt-hell") { CaptureScreen(CaptureState.Listening(micReady = true, slow = true), noActions) }
 
     @Test
     @Config(qualifiers = "+night")

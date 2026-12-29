@@ -7,6 +7,7 @@ import de.martin.gedanken.capture.CaptureState.Typing
 import de.martin.gedanken.data.Thought
 import de.martin.gedanken.speech.FakeSpeech
 import de.martin.gedanken.speech.ModelLoad
+import de.martin.gedanken.speech.SpeechEvent.CaughtUp
 import de.martin.gedanken.speech.SpeechEvent.Failed
 import de.martin.gedanken.speech.SpeechEvent.Finished
 import de.martin.gedanken.speech.SpeechEvent.Partial
@@ -141,6 +142,7 @@ class CaptureFlowTest {
         speech.emit(Partial("Paket abholen"))
         flow.finish()
         assertEquals(1, speech.stops)
+        speech.emit(CaughtUp)
         advanceTimeBy(CaptureFlow.ANSWER_TIMEOUT + 1.milliseconds)
         settle(flow)
 
@@ -154,6 +156,7 @@ class CaptureFlowTest {
         val flow = flow()
         flow.start()
         speech.emit(Ready)
+        speech.emit(CaughtUp)
         speech.emit(Partial("Unterlagen"))
         advanceTimeBy(3_000)
         speech.emit(Partial("Unterlagen und Schlüssel"))
@@ -170,73 +173,69 @@ class CaptureFlowTest {
         assertEquals(listOf("Unterlagen und Schlüssel."), texts())
     }
 
+    /** Am Pixel nach einem Neustart: Der Erkenner lädt 20 s. Früher gab die App nach 10 s ohne Wort auf. */
     @Test
-    fun `meldet sich der Erkenner lange nicht, wartet die App und sagt es`() = runTest {
+    fun `lädt der Erkenner lange, hört die App weiter zu und sagt es`() = runTest {
         val flow = flow()
         flow.start()
-        advanceTimeBy(CaptureFlow.SLOW_START + 1.milliseconds)
-        assertEquals(Listening(slow = true), flow.state.value)
-        advanceTimeBy(18.seconds)
-        assertEquals("nicht neu gestartet", 1, speech.starts)
-        assertTrue(speech.active)
-
         speech.emit(Ready)
         assertEquals(Listening(micReady = true), flow.state.value)
+        advanceTimeBy(CaptureFlow.SLOW_START + 1.milliseconds)
+        assertEquals(Listening(micReady = true, slow = true), flow.state.value)
+        advanceTimeBy(30.seconds)
+        assertEquals("die Uhren stehen still", 0, speech.stops)
+
+        speech.emit(Partial("Nach dem"))
+        advanceTimeBy(20.seconds)
+        assertEquals("auch beim Aufholen", 0, speech.stops)
+        speech.emit(CaughtUp)
+        assertEquals(Listening("Nach dem", micReady = true), flow.state.value)
         speech.emit(Partial("Nach dem Neustart"))
+        advanceTimeBy(CaptureFlow.SILENCE + 1.milliseconds)
+        assertEquals("jetzt zählt Stille wieder", 1, speech.stops)
         speech.emit(Finished)
         assertEquals(Saved("Nach dem Neustart"), settle(flow))
     }
 
     @Test
-    fun `bricht der Dienst direkt nach dem Öffnen des Mikrofons ab, geht es trotzdem weiter`() = runTest {
+    fun `Fertig, während der Erkenner lädt, wartet auf den Text`() = runTest {
         val flow = flow()
         flow.start()
         speech.emit(Ready)
-        speech.emit(Failed(SpeechFailure.BUSY))
-        assertEquals(Listening(), settle(flow))
-        advanceTimeBy(CaptureFlow.BUSY_PAUSE + 1.milliseconds)
-        assertEquals(2, speech.starts)
-        flow.leave()
-    }
-
-    /** So am Pixel gesehen, als die Kachel eine laufende Aufnahme der App ablöste. */
-    @Test
-    fun `ist der Erkenner noch belegt, versucht es die App gleich noch einmal`() = runTest {
-        val flow = flow()
-        flow.start()
-        speech.emit(Failed(SpeechFailure.BUSY))
-        assertEquals(Listening(), settle(flow))
-        advanceTimeBy(CaptureFlow.BUSY_PAUSE + 1.milliseconds)
-        assertEquals(2, speech.starts)
-
-        speech.emit(Ready)
-        speech.emit(Partial("Doch noch"))
+        advanceTimeBy(3.seconds)
+        flow.finish()
+        advanceTimeBy(20.seconds)
+        assertTrue(speech.active)
+        speech.emit(Segment("Doch noch"))
+        speech.emit(CaughtUp)
         speech.emit(Finished)
         assertEquals(Saved("Doch noch"), settle(flow))
     }
 
     @Test
-    fun `bleibt der Erkenner belegt, steht es da`() = runTest {
-        val flow = flow()
-        flow.start()
-        repeat(CaptureFlow.BUSY_RETRIES + 1) {
-            assertEquals(Listening(), flow.state.value)
-            speech.emit(Failed(SpeechFailure.BUSY))
-            advanceTimeBy(CaptureFlow.BUSY_PAUSE + 1.milliseconds)
+    fun `lädt der Erkenner nie, endet das Warten mit einer Meldung`() = runTest {
+        listOf(false, true).forEach { finish ->
+            val flow = flow()
+            flow.start()
+            speech.emit(Ready)
+            if (finish) flow.finish()
+            advanceTimeBy(CaptureFlow.SLOW_START + CaptureFlow.LOAD_TIMEOUT + 1.milliseconds)
+            assertEquals(Typing(problem = Problem.RECORDING_FAILED), settle(flow))
+            assertFalse(speech.active)
         }
-        assertEquals(Typing(problem = Problem.RECORDING_FAILED), settle(flow))
-        assertFalse(speech.active)
     }
 
     @Test
-    fun `App verlassen, während der Erkenner belegt ist, öffnet das Mikrofon nicht mehr`() = runTest {
+    fun `sagt niemand etwas, hört die App von selbst auf`() = runTest {
         val flow = flow()
         flow.start()
-        speech.emit(Failed(SpeechFailure.BUSY))
-        flow.leave()
-        advanceTimeBy(CaptureFlow.BUSY_PAUSE + 1.milliseconds)
-        assertEquals(1, speech.starts)
-        assertEquals(Idle, settle(flow))
+        speech.emit(Ready)
+        speech.emit(CaughtUp)
+        advanceTimeBy(CaptureFlow.FIRST_WORD_TIMEOUT + 1.milliseconds)
+        assertEquals(1, speech.stops)
+        speech.emit(CaughtUp)
+        advanceTimeBy(CaptureFlow.ANSWER_TIMEOUT + 1.milliseconds)
+        assertEquals(Typing(problem = Problem.NOTHING_HEARD), settle(flow))
     }
 
     @Test
@@ -317,12 +316,62 @@ class CaptureFlowTest {
         val flow = flow()
         flow.start()
         speech.emit(Ready)
+        speech.emit(CaughtUp)
         speech.emit(Partial("Winterreifen"))
         flow.leave()
 
         assertEquals(Saved("Winterreifen"), settle(flow))
         assertEquals(listOf("Winterreifen"), texts())
         assertFalse(speech.active)
+    }
+
+    /** Am Pixel verloren gegangen: App geöffnet, gesprochen und nach 3 s verlassen, bevor der erste Text da war. */
+    @Test
+    fun `App verlassen, bevor Text da ist, sichert das Gesprochene trotzdem`() = runTest {
+        val flow = flow()
+        flow.start()
+        speech.emit(Ready)
+        flow.leave()
+        assertEquals("das Mikrofon geht sofort zu", 1, speech.stops)
+        flow.leave()
+        assertTrue("die Erkennung läuft zu Ende", speech.active)
+        speech.emit(Segment("Schnell gesagt"))
+        speech.emit(Finished)
+        assertEquals(Saved("Schnell gesagt"), settle(flow))
+        assertEquals(listOf("Schnell gesagt"), texts())
+    }
+
+    @Test
+    fun `App verlassen ohne ein Wort bleibt still, ein Fehler dagegen steht danach da`() = runTest {
+        val flow = flow()
+        flow.start()
+        speech.emit(Ready)
+        flow.leave()
+        speech.emit(Finished)
+        assertEquals(Idle, settle(flow))
+
+        flow.start()
+        speech.emit(Ready)
+        flow.leave()
+        speech.emit(Failed(SpeechFailure.OTHER))
+        assertEquals(Typing(problem = Problem.RECORDING_FAILED), settle(flow))
+    }
+
+    @Test
+    fun `neu geöffnet, während die alte Aufnahme noch erkannt wird, beginnt danach die nächste`() = runTest {
+        listOf("alt", "").forEach { text ->
+            saved.clear()
+            val flow = flow()
+            flow.start()
+            speech.emit(Ready)
+            flow.leave()
+            flow.start()
+            speech.emit(Segment(text))
+            speech.emit(Finished)
+            assertEquals(Listening(), settle(flow))
+            assertEquals(listOf(text).filter { it.isNotEmpty() }, texts())
+            flow.leave()
+        }
     }
 
     @Test
@@ -375,12 +424,14 @@ class CaptureFlowTest {
         flow.start()
         speech.emit(Ready)
         flow.close()
+        speech.emit(Finished)
         assertEquals(Idle, settle(flow))
         assertFalse(speech.active)
         assertTrue(saved.isEmpty())
 
         flow.start()
         speech.emit(Ready)
+        speech.emit(CaughtUp)
         speech.emit(Partial("Teiltext"))
         flow.close()
         assertEquals(Saved("Teiltext"), settle(flow))

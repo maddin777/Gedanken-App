@@ -9,7 +9,6 @@ import de.martin.gedanken.speech.SpeechInput
 import de.martin.gedanken.speech.Transcript
 import java.time.Instant
 import kotlin.time.Duration
-import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -23,7 +22,7 @@ import kotlinx.coroutines.launch
 sealed interface CaptureState {
     data object Idle : CaptureState
 
-    /** [slow]: Der Erkenner meldet sich ungewöhnlich lange nicht. */
+    /** [micReady]: Ab jetzt geht kein Wort verloren. [slow]: Der Text lässt auf sich warten, der Erkenner lädt noch. */
     data class Listening(
         val text: String = "",
         val micReady: Boolean = false,
@@ -64,12 +63,21 @@ class CaptureFlow(
     private var transcript = Transcript()
     private var timer: Job? = null
     private var startAfterSaving = false
-    private var busyRetries = 0
+
+    /** Alles Gesprochene ist beim Erkenner. Erst ab dann heißt fehlender Text, dass niemand spricht. */
+    private var caughtUp = false
+
+    /** Die App ist weg, nur das schon Gesprochene wird noch erkannt. */
+    private var left = false
 
     /** Neue Aufnahme. Ein noch offener Entwurf wird vorher gespeichert und nicht verworfen. */
     fun start() {
         when (val current = state.value) {
-            is CaptureState.Listening -> return
+            is CaptureState.Listening -> {
+                // Die vorige Aufnahme wird noch erkannt, danach geht es von selbst los.
+                if (current.finishing) startAfterSaving = true
+                return
+            }
             is CaptureState.Saving -> {
                 startAfterSaving = true
                 return
@@ -88,17 +96,11 @@ class CaptureFlow(
         log("Aufnahme beginnt")
         startedAt = now()
         transcript = Transcript()
-        busyRetries = 0
+        caughtUp = false
+        left = false
         mutableState.value = CaptureState.Listening()
-        listen()
-    }
-
-    private fun listen() {
         val own = ++session
-        after(SLOW_START) {
-            (state.value as? CaptureState.Listening)?.let { mutableState.value = it.copy(slow = true) }
-            after(START_TIMEOUT - SLOW_START) { conclude(Problem.RECORDING_FAILED) }
-        }
+        after(START_TIMEOUT) { conclude(Problem.RECORDING_FAILED) }
         // Nachzügler einer alten Aufnahme dürfen nicht in der neuen landen.
         speech.start { event -> if (session == own) onSpeech(event) }
     }
@@ -110,7 +112,8 @@ class CaptureFlow(
         if (current.finishing) return
         log("Aufhören: $reason, bisher ${current.text.length} Zeichen")
         mutableState.value = current.copy(finishing = true)
-        after(ANSWER_TIMEOUT) { conclude(Problem.NOTHING_HEARD) }
+        caughtUp = false
+        after(LOAD_TIMEOUT) { conclude(Problem.RECORDING_FAILED) }
         speech.stop()
     }
 
@@ -155,13 +158,21 @@ class CaptureFlow(
         }
     }
 
-    /** Die App ist nicht mehr zu sehen: aufhören zuzuhören und sichern, was da ist. */
+    /** Die App ist nicht mehr zu sehen: aufhören zuzuhören und sichern, was gesprochen ist. */
     fun leave() {
         startAfterSaving = false
-        when (state.value) {
+        when (val current = state.value) {
             is CaptureState.Listening -> {
-                log("App verlassen während der Aufnahme")
-                conclude(problem = null)
+                left = true
+                when {
+                    current.finishing -> Unit
+                    // Der Text ist auf dem Stand: gleich sichern, Android kann die App jederzeit beenden.
+                    !current.micReady || caughtUp && transcript.text.isNotBlank() -> {
+                        log("App verlassen während der Aufnahme")
+                        conclude(Problem.NOTHING_HEARD)
+                    }
+                    else -> stopListening("App verlassen")
+                }
             }
             is CaptureState.Typing -> saveDraft()
             else -> Unit
@@ -181,26 +192,28 @@ class CaptureFlow(
         when (event) {
             SpeechEvent.Ready -> {
                 log("Mikrofon bereit nach ${java.time.Duration.between(startedAt, now()).toMillis()} ms")
-                mutableState.value = current.copy(micReady = true, slow = false)
-                if (!current.finishing) after(FIRST_WORD_TIMEOUT) { stopListening("kein Wort gehört") }
+                mutableState.value = current.copy(micReady = true)
+                if (!current.finishing) after(SLOW_START) {
+                    (state.value as? CaptureState.Listening)?.let { mutableState.value = it.copy(slow = true) }
+                    waitForRecognizer()
+                }
+            }
+            SpeechEvent.CaughtUp -> {
+                log("Erkenner auf dem Stand nach ${java.time.Duration.between(startedAt, now()).toMillis()} ms")
+                caughtUp = true
+                mutableState.value = current.copy(slow = false)
+                waitForText()
             }
             is SpeechEvent.Partial -> {
                 transcript.partial(event.text)
-                mutableState.value = current.copy(text = transcript.text)
-                // Eigene Stille-Uhr: Erkenner dürfen die eingestellte Pausenlänge ignorieren.
-                if (!current.finishing && transcript.text != current.text) after(SILENCE) { stopListening("Stille-Uhr der App") }
+                show(current)
             }
             is SpeechEvent.Segment -> {
                 transcript.segment(event.text)
-                mutableState.value = current.copy(text = transcript.text)
+                show(current)
             }
             SpeechEvent.Finished -> conclude(Problem.NOTHING_HEARD)
-            is SpeechEvent.Failed -> if (mayRetry(event.failure, current)) {
-                busyRetries++
-                log("Erkenner noch belegt, Versuch $busyRetries")
-                mutableState.value = current.copy(micReady = false)
-                after(BUSY_PAUSE) { listen() }
-            } else conclude(
+            is SpeechEvent.Failed -> conclude(
                 when (event.failure) {
                     SpeechFailure.NOTHING_HEARD -> Problem.NOTHING_HEARD
                     SpeechFailure.MIC_DENIED -> Problem.MIC_DENIED
@@ -212,22 +225,43 @@ class CaptureFlow(
         }
     }
 
-    /**
-     * Der Erkenner braucht einen Moment, bis er nach einer abgebrochenen Aufnahme wieder frei ist (Gerätetest,
-     * 29.12.2026). Solange noch nichts erkannt ist, gleich noch einmal.
-     */
-    private fun mayRetry(failure: SpeechFailure, current: CaptureState.Listening) =
-        failure == SpeechFailure.BUSY && busyRetries < BUSY_RETRIES && transcript.text.isBlank() && !current.finishing
+    private fun show(current: CaptureState.Listening) {
+        val news = transcript.text != current.text
+        mutableState.value = current.copy(text = transcript.text)
+        when {
+            !news -> Unit
+            caughtUp -> waitForText()
+            else -> waitForRecognizer()
+        }
+    }
+
+    /** Der Erkenner lädt oder holt auf. Das Mikrofon bleibt offen, der Ton wartet im Arbeitsspeicher. */
+    private fun waitForRecognizer() = after(LOAD_TIMEOUT) { conclude(Problem.RECORDING_FAILED) }
+
+    /** Die Sitzung endet nur, wenn die App sie beendet. Deshalb hat die App eine eigene Stille-Uhr. */
+    private fun waitForText() {
+        when {
+            (state.value as? CaptureState.Listening)?.finishing == true ->
+                after(ANSWER_TIMEOUT) { conclude(Problem.NOTHING_HEARD) }
+            transcript.text.isBlank() -> after(FIRST_WORD_TIMEOUT) { stopListening("kein Wort gehört") }
+            else -> after(SILENCE) { stopListening("Stille-Uhr der App") }
+        }
+    }
 
     /** Einziger Ausgang einer Aufnahme: Text speichern, und nur ohne Text das Problem zeigen. */
-    private fun conclude(problem: Problem?) {
+    private fun conclude(problem: Problem) {
         val text = transcript.text
         log("Aufnahme zu Ende, ${text.length} Zeichen" + if (text.isBlank()) ", $problem" else "")
         endSession()
         when {
             text.isNotBlank() -> store(text, startedAt)
-            problem != null -> mutableState.value = CaptureState.Typing(problem = problem)
-            else -> mutableState.value = CaptureState.Idle
+            startAfterSaving -> {
+                startAfterSaving = false
+                begin()
+            }
+            // Wer ohne ein Wort geht, will keine Meldung. Ging dagegen etwas schief, steht es beim Zurückkommen da.
+            left && problem == Problem.NOTHING_HEARD -> mutableState.value = CaptureState.Idle
+            else -> mutableState.value = CaptureState.Typing(problem = problem)
         }
     }
 
@@ -270,20 +304,21 @@ class CaptureFlow(
     }
 
     companion object {
+        /** So lange darf das Öffnen des Mikrofons dauern. */
+        val START_TIMEOUT = 5.seconds
+
+        /** Ein entladener Erkenner braucht gut 1 s, erst danach gibt es einen Hinweis. */
+        val SLOW_START = 3.seconds
+
         /**
-         * So lange darf es bis zur Meldung "bereit" dauern, normal sind 0,25 s. Achtung: Nach einem Neustart des Handys
-         * kommt die Meldung, obwohl das Sprachmodell noch 20 s lädt (docs/geraetetest.md, Runde 3).
+         * Nach einem Neustart des Handys lädt der Erkenner gut 20 s (docs/geraetetest.md, Runde 3). Dazu kommt ein zweiter
+         * Versuch, falls er sich 40 s lang nicht meldet.
          */
-        val START_TIMEOUT = 40.seconds
-        val SLOW_START = 2.seconds
+        val LOAD_TIMEOUT = 90.seconds
         val FIRST_WORD_TIMEOUT = 10.seconds
 
-        /** Etwas mehr als die 5 s des Erkenners, damit er normalerweise selbst abschließt. */
+        /** So lange darf eine Denkpause sein. */
         val SILENCE = 6.seconds
         val ANSWER_TIMEOUT = 3.seconds
-
-        /** Zusammen gut 3 s, danach steht die Meldung da. */
-        val BUSY_PAUSE = 200.milliseconds
-        const val BUSY_RETRIES = 15
     }
 }
