@@ -9,6 +9,7 @@ import de.martin.gedanken.speech.SpeechInput
 import de.martin.gedanken.speech.Transcript
 import java.time.Instant
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -56,6 +57,7 @@ class CaptureFlow(
     private var transcript = Transcript()
     private var timer: Job? = null
     private var startAfterSaving = false
+    private var busyRetries = 0
 
     /** Neue Aufnahme. Ein noch offener Entwurf wird vorher gespeichert und nicht verworfen. */
     fun start() {
@@ -77,10 +79,15 @@ class CaptureFlow(
 
     private fun begin() {
         log("Aufnahme beginnt")
-        val own = ++session
         startedAt = now()
         transcript = Transcript()
+        busyRetries = 0
         mutableState.value = CaptureState.Listening()
+        listen()
+    }
+
+    private fun listen() {
+        val own = ++session
         after(START_TIMEOUT) { conclude(Problem.RECORDING_FAILED) }
         // Nachzügler einer alten Aufnahme dürfen nicht in der neuen landen.
         speech.start { event -> if (session == own) onSpeech(event) }
@@ -177,17 +184,27 @@ class CaptureFlow(
                 mutableState.value = current.copy(text = transcript.text)
             }
             SpeechEvent.Finished -> conclude(Problem.NOTHING_HEARD)
-            is SpeechEvent.Failed -> conclude(
+            is SpeechEvent.Failed -> if (mayRetry(event.failure, current)) {
+                busyRetries++
+                after(BUSY_PAUSE) { listen() }
+            } else conclude(
                 when (event.failure) {
                     SpeechFailure.NOTHING_HEARD -> Problem.NOTHING_HEARD
                     SpeechFailure.MIC_DENIED -> Problem.MIC_DENIED
                     SpeechFailure.MODEL_MISSING -> Problem.MODEL_MISSING
                     SpeechFailure.NO_RECOGNIZER -> Problem.NO_RECOGNIZER
-                    SpeechFailure.OTHER -> Problem.RECORDING_FAILED
+                    SpeechFailure.BUSY, SpeechFailure.OTHER -> Problem.RECORDING_FAILED
                 },
             )
         }
     }
+
+    /**
+     * Der Erkenner braucht einen Moment, bis er nach einer abgebrochenen Aufnahme wieder frei ist (Gerätetest,
+     * 29.12.2026). Solange das Mikrofon noch nicht offen war, ist nichts verloren, also gleich noch einmal.
+     */
+    private fun mayRetry(failure: SpeechFailure, current: CaptureState.Listening) =
+        failure == SpeechFailure.BUSY && busyRetries < BUSY_RETRIES && !current.micReady && !current.finishing
 
     /** Einziger Ausgang einer Aufnahme: Text speichern, und nur ohne Text das Problem zeigen. */
     private fun conclude(problem: Problem?) {
@@ -247,5 +264,9 @@ class CaptureFlow(
         /** Etwas mehr als die 5 s des Erkenners, damit er normalerweise selbst abschließt. */
         val SILENCE = 6.seconds
         val ANSWER_TIMEOUT = 3.seconds
+
+        /** Zusammen gut 3 s, danach steht die Meldung da. */
+        val BUSY_PAUSE = 200.milliseconds
+        const val BUSY_RETRIES = 15
     }
 }

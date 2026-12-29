@@ -169,6 +169,46 @@ class CaptureFlowTest {
         assertEquals(listOf("Unterlagen und Schlüssel."), texts())
     }
 
+    /** So am Pixel gesehen, als die Kachel eine laufende Aufnahme der App ablöste. */
+    @Test
+    fun `ist der Erkenner noch belegt, versucht es die App gleich noch einmal`() = runTest {
+        val flow = flow()
+        flow.start()
+        speech.emit(Failed(SpeechFailure.BUSY))
+        assertEquals(Listening(), settle(flow))
+        advanceTimeBy(CaptureFlow.BUSY_PAUSE + 1.milliseconds)
+        assertEquals(2, speech.starts)
+
+        speech.emit(Ready)
+        speech.emit(Partial("Doch noch"))
+        speech.emit(Finished)
+        assertEquals(Saved("Doch noch"), settle(flow))
+    }
+
+    @Test
+    fun `bleibt der Erkenner belegt, steht es da`() = runTest {
+        val flow = flow()
+        flow.start()
+        repeat(CaptureFlow.BUSY_RETRIES + 1) {
+            assertEquals(Listening(), flow.state.value)
+            speech.emit(Failed(SpeechFailure.BUSY))
+            advanceTimeBy(CaptureFlow.BUSY_PAUSE + 1.milliseconds)
+        }
+        assertEquals(Typing(problem = Problem.RECORDING_FAILED), settle(flow))
+        assertFalse(speech.active)
+    }
+
+    @Test
+    fun `App verlassen, während der Erkenner belegt ist, öffnet das Mikrofon nicht mehr`() = runTest {
+        val flow = flow()
+        flow.start()
+        speech.emit(Failed(SpeechFailure.BUSY))
+        flow.leave()
+        advanceTimeBy(CaptureFlow.BUSY_PAUSE + 1.milliseconds)
+        assertEquals(1, speech.starts)
+        assertEquals(Idle, settle(flow))
+    }
+
     @Test
     fun `öffnet das Mikrofon nicht, endet das Warten mit einer Meldung`() = runTest {
         val flow = flow()

@@ -29,7 +29,7 @@ sealed interface SpeechEvent {
     data class Failed(val failure: SpeechFailure) : SpeechEvent
 }
 
-enum class SpeechFailure { NOTHING_HEARD, MIC_DENIED, MODEL_MISSING, NO_RECOGNIZER, OTHER }
+enum class SpeechFailure { NOTHING_HEARD, MIC_DENIED, MODEL_MISSING, NO_RECOGNIZER, BUSY, OTHER }
 
 enum class ModelLoad { DONE, LATER, FAILED }
 
