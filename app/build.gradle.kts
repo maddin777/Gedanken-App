@@ -4,6 +4,8 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.ksp)
+    alias(libs.plugins.room)
 }
 
 android {
@@ -23,6 +25,10 @@ android {
     buildFeatures {
         compose = true
     }
+    testOptions {
+        // Robolectric braucht die Ressourcen und das Manifest
+        unitTests.isIncludeAndroidResources = true
+    }
     lint {
         error += "HardcodedText"
     }
@@ -30,6 +36,11 @@ android {
 
 kotlin {
     jvmToolchain(17)
+}
+
+// Das Schema jeder Version wird eingecheckt, damit spätere Migrationen prüfbar sind.
+room {
+    schemaDirectory("$projectDir/schemas")
 }
 
 // ManifestPermissionTest prüft das zusammengeführte Manifest, also auch das, was Bibliotheken beisteuern.
@@ -52,6 +63,13 @@ dependencies {
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.activity.compose)
+    implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.room.runtime)
+    implementation(libs.room.ktx)
+    ksp(libs.room.compiler)
 
     testImplementation(libs.junit4)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
+    testImplementation(libs.kotlinx.coroutines.test)
 }
