@@ -49,16 +49,20 @@ class SpeechOnDeviceProbe {
 
     private fun flow(name: String, file: String): CaptureFlow {
         fun log(text: String) = Log.i("Probe", "$name: $text")
-        val recognizer = AndroidRecognizer(instrumentation.targetContext)
-        val input = BufferedSpeechInput(FileMicrophone(file), recognizer, turn, scope, SystemClock::elapsedRealtime, ::log)
-        return CaptureFlow(input, { log("SPEICHERT ${it.text}"); saved += it.text }, scope, log = ::log)
+        fun input(): SpeechInput {
+            val recognizer = AndroidRecognizer(instrumentation.targetContext)
+            return BufferedSpeechInput(FileMicrophone(file), recognizer, turn, scope, SystemClock::elapsedRealtime, ::log)
+        }
+        return CaptureFlow(::input, { log("SPEICHERT ${it.text}"); saved += it.text }, scope, "NICHT ERKANNT", log = ::log)
     }
 
     private fun onMain(action: () -> Unit) = instrumentation.runOnMainSync(action)
 
     private fun await(vararg flows: CaptureFlow) {
         val end = SystemClock.elapsedRealtime() + 80_000
-        while (flows.any { it.state.value !is CaptureState.Saved }) {
+        fun busy(flow: CaptureFlow) = flow.unfinished.value > 0 ||
+            flow.state.value !is CaptureState.Idle && flow.state.value !is CaptureState.Saved
+        while (flows.any(::busy)) {
             assertTrue("Nicht gespeichert: ${flows.map { it.state.value }}", SystemClock.elapsedRealtime() < end)
             Thread.sleep(50)
         }

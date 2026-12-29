@@ -30,19 +30,22 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class CaptureFlowTest {
 
-    private val speech = FakeSpeech()
+    /** Jede Aufnahme bekommt eine eigene Spracheingabe, [speech] ist die neueste. */
+    private val speeches = mutableListOf<FakeSpeech>()
+    private val speech get() = speeches.last()
     private val saved = mutableListOf<Thought>()
     private val logged = mutableListOf<String>()
     private var saveError: Exception? = null
     private var time = Instant.parse("2026-12-29T22:59:58Z")
 
     private fun TestScope.flow() = CaptureFlow(
-        speech = speech,
+        newSpeech = { FakeSpeech().also { speeches += it } },
         save = { thought ->
             saveError?.let { throw it }
             saved += thought
         },
         scope = this,
+        lostText = "nicht erkannt",
         now = { time },
         log = { logged += it },
     )
@@ -271,7 +274,7 @@ class CaptureFlowTest {
         val flow = flow()
         flow.micDenied()
         assertEquals(Typing(problem = Problem.MIC_DENIED), flow.state.value)
-        assertEquals(0, speech.starts)
+        assertTrue(speeches.isEmpty())
 
         flow.changeDraft("Getippt")
         flow.saveDraft()
@@ -312,76 +315,85 @@ class CaptureFlowTest {
     // --- App verlassen ---
 
     @Test
-    fun `App verlassen speichert den Teiltext und schließt das Mikrofon`() = runTest {
+    fun `App verlassen schließt das Mikrofon und speichert auch das letzte Wort`() = runTest {
         val flow = flow()
         flow.start()
         speech.emit(Ready)
         speech.emit(CaughtUp)
         speech.emit(Partial("Winterreifen"))
         flow.leave()
+        assertEquals("der Bildschirm ist sofort frei", Idle, flow.state.value)
+        assertFalse(speech.micOpen)
+        assertEquals(1, flow.unfinished.value)
 
-        assertEquals(Saved("Winterreifen"), settle(flow))
-        assertEquals(listOf("Winterreifen"), texts())
+        flow.leave()
+        speech.emit(Segment("Winterreifen wechseln"))
+        speech.emit(Finished)
+        assertEquals(Idle, settle(flow))
+        assertEquals(listOf("Winterreifen wechseln"), texts())
+        assertEquals(0, flow.unfinished.value)
         assertFalse(speech.active)
+    }
+
+    @Test
+    fun `antwortet der Erkenner nach dem Verlassen nicht mehr, wird der Zwischenstand gespeichert`() = runTest {
+        val flow = flow()
+        flow.start()
+        speech.emit(Ready)
+        speech.emit(CaughtUp)
+        speech.emit(Partial("Winterreifen"))
+        flow.leave()
+        speech.emit(CaughtUp)
+        advanceTimeBy(CaptureFlow.ANSWER_TIMEOUT + 1.milliseconds)
+        settle(flow)
+        assertEquals(listOf("Winterreifen"), texts())
     }
 
     /** Am Pixel verloren gegangen: App geöffnet, gesprochen und nach 3 s verlassen, bevor der erste Text da war. */
     @Test
     fun `App verlassen, bevor Text da ist, sichert das Gesprochene trotzdem`() = runTest {
         val flow = flow()
+        val begin = time
         flow.start()
         speech.emit(Ready)
         flow.leave()
-        assertEquals("das Mikrofon geht sofort zu", 1, speech.stops)
-        flow.leave()
+        time = time.plusSeconds(20)
+        advanceTimeBy(20.seconds)
         assertTrue("die Erkennung läuft zu Ende", speech.active)
         speech.emit(Segment("Schnell gesagt"))
         speech.emit(Finished)
-        assertEquals(Saved("Schnell gesagt"), settle(flow))
+        settle(flow)
         assertEquals(listOf("Schnell gesagt"), texts())
+        assertEquals(begin, saved.single().createdAt)
     }
 
     @Test
-    fun `App verlassen ohne ein Wort bleibt still, ein Fehler dagegen steht danach da`() = runTest {
+    fun `App verlassen ohne ein Wort speichert nichts, eine gescheiterte Aufnahme steht dagegen in der Liste`() = runTest {
         val flow = flow()
         flow.start()
-        speech.emit(Ready)
         flow.leave()
-        speech.emit(Finished)
-        assertEquals(Idle, settle(flow))
+        assertFalse("ohne offenes Mikrofon gibt es nichts zu erkennen", speech.active)
+        listOf(Finished, Failed(SpeechFailure.NOTHING_HEARD), Failed(SpeechFailure.MODEL_MISSING)).forEach {
+            flow.start()
+            speech.emit(Ready)
+            flow.leave()
+            speech.emit(it)
+            assertEquals(Idle, settle(flow))
+        }
+        assertTrue(saved.isEmpty())
 
         flow.start()
         speech.emit(Ready)
         flow.leave()
         speech.emit(Failed(SpeechFailure.OTHER))
-        assertEquals(Typing(problem = Problem.RECORDING_FAILED), settle(flow))
+        settle(flow)
+        assertEquals(listOf("nicht erkannt"), texts())
+        assertEquals(0, flow.unfinished.value)
     }
 
     @Test
-    fun `neu geöffnet, während die alte Aufnahme noch erkannt wird, beginnt danach die nächste`() = runTest {
-        listOf("alt", "").forEach { text ->
-            saved.clear()
-            val flow = flow()
-            flow.start()
-            speech.emit(Ready)
-            flow.leave()
-            flow.start()
-            speech.emit(Segment(text))
-            speech.emit(Finished)
-            assertEquals(Listening(), settle(flow))
-            assertEquals(listOf(text).filter { it.isNotEmpty() }, texts())
-            flow.leave()
-        }
-    }
-
-    @Test
-    fun `App verlassen ohne Text speichert nichts, App verlassen beim Tippen speichert den Entwurf`() = runTest {
+    fun `App verlassen beim Tippen speichert den Entwurf`() = runTest {
         val flow = flow()
-        flow.start()
-        flow.leave()
-        assertEquals(Idle, settle(flow))
-        assertTrue(saved.isEmpty())
-
         flow.type()
         flow.changeDraft("halb getippt")
         flow.leave()
@@ -390,18 +402,76 @@ class CaptureFlowTest {
     }
 
     @Test
-    fun `Nachzügler einer beendeten Aufnahme landen nicht in der nächsten`() = runTest {
+    fun `neue Aufnahme, während die alte noch erkannt wird, hält beide auseinander`() = runTest {
+        listOf(CaptureFlow::leave, CaptureFlow::finish).forEach { end ->
+            saved.clear()
+            val flow = flow()
+            flow.start()
+            val old = speech
+            old.emit(Ready)
+            end(flow)
+            flow.start()
+            assertTrue(speech !== old && speech.micOpen && old.active)
+
+            speech.emit(Ready)
+            old.emit(Segment("alt"))
+            old.emit(Finished)
+            assertEquals(Listening(micReady = true), settle(flow))
+            speech.emit(Segment("neu"))
+            speech.emit(Finished)
+            assertEquals(Saved("neu"), settle(flow))
+            assertEquals(listOf("alt", "neu"), texts())
+        }
+    }
+
+    @Test
+    fun `Nachzügler einer beendeten Aufnahme landen nirgends`() = runTest {
         val flow = flow()
         flow.start()
-        val old = speech.emit
-        flow.leave()
+        speech.emit(Ready)
+        speech.emit(Partial("fertig"))
+        speech.emit(Finished)
+        speech.emit(Partial("zu spät"))
+        speech.emit(Finished)
+        assertEquals(Saved("fertig"), settle(flow))
+        assertEquals(listOf("fertig"), texts())
+    }
+
+    @Test
+    fun `scheitert das Speichern im Hintergrund, steht der Text wieder auf dem Bildschirm`() = runTest {
+        val flow = flow()
         flow.start()
         speech.emit(Ready)
-        old(Partial("alt"))
-        old(Finished)
-
-        assertEquals(Listening(micReady = true), settle(flow))
         flow.leave()
+        saveError = IllegalStateException("Speicher voll")
+        speech.emit(Segment("wichtig"))
+        speech.emit(Finished)
+        assertEquals(Typing("wichtig", Problem.SAVE_FAILED), settle(flow))
+
+        saveError = null
+        flow.saveDraft()
+        settle(flow)
+        assertEquals(listOf("wichtig"), texts())
+    }
+
+    @Test
+    fun `geretteter Text wartet, bis der Bildschirm frei ist`() = runTest {
+        val flow = flow()
+        flow.start()
+        val old = speech
+        old.emit(Ready)
+        flow.leave()
+        flow.start()
+        saveError = IllegalStateException("Speicher voll")
+        old.emit(Segment("wichtig"))
+        old.emit(Finished)
+        assertEquals(Listening(), settle(flow))
+        saveError = null
+        speech.emit(Ready)
+        speech.emit(Segment("neu"))
+        speech.emit(Finished)
+        assertEquals(Typing("wichtig", Problem.SAVE_FAILED), settle(flow))
+        assertEquals(listOf("neu"), texts())
     }
 
     @Test
@@ -419,24 +489,17 @@ class CaptureFlowTest {
     }
 
     @Test
-    fun `Zurück während der Aufnahme sichert den Teiltext und führt sonst still zur Liste`() = runTest {
+    fun `Zurück führt sofort zur Liste, auch während der Erkenner lädt`() = runTest {
         val flow = flow()
         flow.start()
         speech.emit(Ready)
+        advanceTimeBy(4.seconds)
         flow.close()
+        assertEquals(Idle, flow.state.value)
+        speech.emit(Segment("Teiltext"))
         speech.emit(Finished)
         assertEquals(Idle, settle(flow))
-        assertFalse(speech.active)
-        assertTrue(saved.isEmpty())
-
-        flow.start()
-        speech.emit(Ready)
-        speech.emit(CaughtUp)
-        speech.emit(Partial("Teiltext"))
-        flow.close()
-        assertEquals(Saved("Teiltext"), settle(flow))
         assertEquals(listOf("Teiltext"), texts())
-        assertFalse(speech.active)
     }
 
     // --- Tippen und Speichern ---
@@ -446,11 +509,30 @@ class CaptureFlowTest {
         val flow = flow()
         flow.start()
         speech.emit(Ready)
+        speech.emit(CaughtUp)
         speech.emit(Partial("Kochkurs"))
         flow.type()
 
         assertEquals(Typing("Kochkurs"), settle(flow))
         assertFalse(speech.active)
+        assertEquals(0, flow.unfinished.value)
+    }
+
+    @Test
+    fun `Wechsel zum Tippen, während der Erkenner lädt, sichert das Gesprochene als eigenen Eintrag`() = runTest {
+        val flow = flow()
+        flow.start()
+        speech.emit(Ready)
+        flow.type()
+        assertEquals(Typing(), flow.state.value)
+        assertFalse(speech.micOpen)
+        flow.changeDraft("getippt")
+        speech.emit(Segment("gesprochen"))
+        speech.emit(Finished)
+        assertEquals("das Tippfeld bleibt unberührt", Typing("getippt"), settle(flow))
+        flow.saveDraft()
+        settle(flow)
+        assertEquals(listOf("gesprochen", "getippt"), texts())
     }
 
     @Test

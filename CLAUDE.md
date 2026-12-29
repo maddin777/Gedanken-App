@@ -14,10 +14,11 @@ wenn du in dem Bereich arbeitest:
 | Thema | Datei |
 |---|---|
 | Ziel, Bedienung, Technik, Fallstricke | `.harness/CONTRACT.md` (Abschnitt Notizen) |
+| Bedienung, Installation | `README.md` |
 | Stand, Plan, Entscheidungen | `.harness/PROGRESS.md` |
-| Spracherkennung, Ergebnis am Handy | `docs/sprachprobe.md` (entsteht in Einheit 2) |
-| Gerätetest | `docs/geraetetest.md` (entsteht in Einheit 7) |
-| Tests ausfuehren | `powershell -NoProfile -ExecutionPolicy Bypass -File check.ps1` (entsteht in Einheit 1; Tests, Lint, Debug-Build, setzt JDK 17) |
+| Spracherkennung, Ergebnis am Handy | `docs/sprachprobe.md` |
+| Gerätetest | `docs/geraetetest.md` |
+| Tests ausfuehren | `powershell -NoProfile -ExecutionPolicy Bypass -File check.ps1` (Tests, Lint, Debug-Build, setzt JDK 17) |
 | Nie anfassen | `local.properties`, `*.jks`, `*.keystore`, `**/build/**` - zusaetzlich in `.harness/config.json` `geschuetzt` |
 
 **Arbeitsweise**

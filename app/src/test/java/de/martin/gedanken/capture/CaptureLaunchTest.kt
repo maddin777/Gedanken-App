@@ -71,7 +71,10 @@ class CaptureLaunchTest {
     private val app get() = RuntimeEnvironment.getApplication() as TestApp
     private val keyguard get() = shadowOf(app.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager)
     private val texts get() = app.dao.all.value.map { it.text }
-    private val listening get() = app.speeches.filter { it.active }
+    private val listening get() = app.speeches.filter { it.micOpen }
+
+    /** Verlassene Aufnahmen, die noch erkannt werden. */
+    private val unfinished get() = app.speeches.filter { it.active && !it.micOpen }
 
     @Before
     fun allowMic() = shadowOf(app).grantPermissions(Manifest.permission.RECORD_AUDIO)
@@ -106,6 +109,12 @@ class CaptureLaunchTest {
         listening.single().emit(SpeechEvent.Ready)
         listening.single().emit(SpeechEvent.CaughtUp)
         listening.single().emit(SpeechEvent.Partial(text))
+    }
+
+    /** Der Erkenner ist mit der verlassenen Aufnahme fertig. */
+    private fun finishUnseen() {
+        unfinished.single().emit(SpeechEvent.Finished)
+        wait()
     }
 
     private fun startedFrom(activity: Activity): Intent? = shadowOf(activity).nextStartedActivity
@@ -162,6 +171,8 @@ class CaptureLaunchTest {
         speak("halber Satz")
         capture.pause().stop()
         wait()
+        assertFalse("erst fertig speichern", capture.get().isFinishing)
+        finishUnseen()
         assertEquals(listOf("geheimer Eintrag", "halber Satz"), texts)
         assertTrue(listening.isEmpty())
         assertTrue(capture.get().isFinishing)
@@ -175,12 +186,25 @@ class CaptureLaunchTest {
         speech.emit(SpeechEvent.Ready)
         capture.pause().stop()
         wait()
-        assertEquals("das Mikrofon ist zu", 1, speech.stops)
+        assertFalse(speech.micOpen)
         assertFalse(capture.get().isFinishing)
         speech.emit(SpeechEvent.Segment("schnell"))
         speech.emit(SpeechEvent.Finished)
         wait()
         assertEquals(listOf("geheimer Eintrag", "schnell"), texts)
+        assertTrue(capture.get().isFinishing)
+    }
+
+    @Test
+    fun `Zurück speichert das Gesprochene trotzdem noch`() {
+        val capture = openByTile()
+        listening.single().emit(SpeechEvent.Ready)
+        compose.runOnUiThread { capture.get().onBackPressedDispatcher.onBackPressed() }
+        wait()
+        assertFalse(capture.get().isFinishing)
+        unfinished.single().emit(SpeechEvent.Segment("noch gesagt"))
+        finishUnseen()
+        assertEquals(listOf("geheimer Eintrag", "noch gesagt"), texts)
         assertTrue(capture.get().isFinishing)
     }
 
@@ -202,7 +226,7 @@ class CaptureLaunchTest {
         speak("wichtig")
         app.dao.error = IllegalStateException("Speicher voll")
         capture.pause().stop()
-        wait()
+        finishUnseen()
         assertFalse(capture.get().isFinishing)
 
         app.dao.error = null
@@ -241,7 +265,7 @@ class CaptureLaunchTest {
         openByTile() // Der neue Bildschirm läuft schon, bevor der alte verschwindet.
         assertEquals("genau ein offenes Mikrofon", 1, listening.size)
         main.stop()
-        wait()
+        finishUnseen()
         assertEquals("die alte bricht die neue nicht ab", 1, listening.size)
         speak("aus der Kachel")
         listening.single().emit(SpeechEvent.Finished)
@@ -255,7 +279,7 @@ class CaptureLaunchTest {
         speak("aus der Kachel")
         capture.pause()
         openByIcon()
-        wait()
+        finishUnseen()
         assertEquals(listOf("geheimer Eintrag", "aus der Kachel"), texts)
         assertTrue(capture.get().isFinishing)
         // Der Aufruf der Liste würde die neue Aufnahme beenden.
@@ -271,7 +295,7 @@ class CaptureLaunchTest {
         old.pause()
         openByIcon()
         old.stop().destroy()
-        wait()
+        finishUnseen()
         assertEquals(1, listening.size)
         assertEquals(listOf("geheimer Eintrag", "erste"), texts)
     }

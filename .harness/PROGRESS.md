@@ -6,7 +6,7 @@
 ## Aktuell
 Vertrag ist seit 29.12.2026 `aktiv`. Einheiten 1 bis 7 sind fertig, der Gerätetest ist bestanden (docs/geraetetest.md). Die App
 nimmt selbst auf (`BufferedSpeechInput`), speichert selbst, zeigt die Liste und hat eine Kachel. Sie ist auf dem Pixel
-installiert. Haltepunkt: Einheit 8 erst nach dem Startzeichen des Nutzers.
+installiert. Einheit 8 läuft: README steht, notierte Schwächen sind behoben, es fehlt `/harness-abschluss`.
 Nach gewollten Änderungen am Aussehen Soll-Bilder neu aufnehmen (`gradlew testDebugUnitTest -PneueBilder`) und ansehen.
 In der Datenbank auf dem Handy stehen schon echte Einträge des Nutzers: nur mit `adb install -r` aktualisieren, nie
 deinstallieren oder App-Daten löschen.
@@ -54,13 +54,16 @@ Fehlersuche am Gerät: `adb logcat -s Gedanken` mitlaufen lassen (Abläufe ohne 
   docs/geraetetest.md, check.ps1 Exit 0 (99 Tests), 12 eingebaute Fehler alle erkannt, `SpeechOnDeviceProbe` am Pixel grün.
 
 ## Entscheidungen
+- 29.12.2026: Jede Aufnahme hat jetzt eigenen Text und eigene Uhren (`CaptureFlow.Take`). Wer sie verlässt (Zurück, Tippen,
+  App weg), bekommt den Bildschirm sofort frei, sie wird im Hintergrund fertig erkannt. Behebt vier in Einheit 7 notierte
+  Schwächen: Tippen beim Laden verwarf Gesprochenes, Zurück hing bis zu 90 s, eine Fehlermeldung konnte ausbleiben, das
+  letzte Wort konnte fehlen.
+- 29.12.2026: Scheitert eine verlassene Aufnahme, steht "Aufnahme nicht erkannt" als Eintrag in der Liste, denn eine Meldung
+  sähe niemand. Hat niemand gesprochen, entsteht kein Eintrag.
 - 29.12.2026: Einheit 7 ohne Bildschirmfotos vom Handy: In der Liste stehen echte Einträge des Nutzers. Belegt wird mit
   Protokoll und Datenbankzeiten, das Aussehen mit den Bildern in docs/screenshots.
 - 29.12.2026: Beobachten: Einmal fehlte im Flugmodus das erste Wort ("12. Flugmodus!" statt "Test zwölf Flugmodus"). Ob es
   gesprochen wurde, ist offen. Mit der Computerstimme 6 von 6 richtig.
-- 29.12.2026: Für Einheit 8 ansehen: (1) "Tippen" während des Ladens verwirft schon Gesprochenes. (2) "Zurück" während des
-  Ladens lässt "Moment …" bis zu 90 s stehen. (3) Scheitert eine alte Aufnahme, während schon die nächste angefordert ist,
-  fehlt die Meldung. (4) Wer mit Text auf dem Schirm geht, verliert womöglich das letzte Wort.
 - 29.12.2026: Die App nimmt selbst auf und puffert den Ton im Arbeitsspeicher (Entscheidung des Nutzers), weil der Erkenner
   nach einem Neustart lange lädt. Nachgeliefert wird höchstens mit 3-fachem Tempo, ab 8-fach fehlen Sätze (gemessen).
   Stille zählt erst, wenn der Erkenner auf dem Stand ist. Belege in docs/geraetetest.md.

@@ -86,6 +86,10 @@ Auf 0,2 s Ton allein meldete sich der entladene Erkenner 60 s lang nicht. Der St
 Gibt der Erkenner auf, bevor er gearbeitet hat, bekommt er den ganzen Ton ein zweites Mal. Das ist nur mit der Attrappe
 geprüft, am Pixel trat es mit dem neuen Weg bisher nicht auf.
 
+In Einheit 8 kam dazu, dass eine verlassene Aufnahme im Hintergrund fertig erkannt wird, während der Bildschirm schon frei
+ist. Die drei Proben sind damit wiederholt und bestanden (23:31 bis 23:33). Mit echtem Mikrofon ist dieser Stand noch nicht
+geprüft, der Aufnahmeweg selbst ist unverändert.
+
 So läuft die Probe erneut (nie `connectedAndroidTest`, das löscht die App samt Einträgen):
 `gradlew assembleDebugAndroidTest`, dann `adb install -r -t` mit der APK aus `app/build/outputs/apk/androidTest/debug`, dann
 `adb shell am instrument -w de.martin.gedanken.test/androidx.test.runner.AndroidJUnitRunner`.

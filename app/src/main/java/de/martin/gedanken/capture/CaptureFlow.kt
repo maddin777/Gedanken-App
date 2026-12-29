@@ -7,8 +7,9 @@ import de.martin.gedanken.speech.SpeechEvent
 import de.martin.gedanken.speech.SpeechFailure
 import de.martin.gedanken.speech.SpeechInput
 import de.martin.gedanken.speech.Transcript
+import java.time.Duration
 import java.time.Instant
-import kotlin.time.Duration
+import kotlin.time.Duration as KotlinDuration
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -44,13 +45,17 @@ enum class Problem {
  * Ablauf einer Aufnahme. Leitregel: Ein Gedanke darf nie verloren gehen. Sobald Text erkannt ist, führt jeder
  * Ausgang zum Speichern, auch Fehler, Stille und das Verlassen der App.
  *
- * [scope] muss die Oberfläche überleben, sonst bricht das Speichern beim Verlassen ab. Nur vom Hauptthread benutzen.
- * [log] bekommt Abläufe und Textlängen, nie den Text selbst.
+ * Wer eine Aufnahme verlässt, muss nicht auf ihren Text warten: Sie wird im Hintergrund zu Ende erkannt und gespeichert.
+ *
+ * [newSpeech] liefert für jede Aufnahme eine eigene Spracheingabe. [scope] muss die Oberfläche überleben, sonst bricht das
+ * Speichern beim Verlassen ab. Nur vom Hauptthread benutzen. [log] bekommt Abläufe und Textlängen, nie den Text selbst.
+ * [lostText] steht als Eintrag da, wenn eine verlassene Aufnahme nicht erkannt werden konnte.
  */
 class CaptureFlow(
-    private val speech: SpeechInput,
+    private val newSpeech: () -> SpeechInput,
     private val save: suspend (Thought) -> Unit,
     private val scope: CoroutineScope,
+    private val lostText: String,
     private val now: () -> Instant = Instant::now,
     private val log: (String) -> Unit = {},
 ) : ViewModel() {
@@ -58,26 +63,22 @@ class CaptureFlow(
     private val mutableState = MutableStateFlow<CaptureState>(CaptureState.Idle)
     val state: StateFlow<CaptureState> = mutableState.asStateFlow()
 
-    private var session = 0
-    private var startedAt = Instant.EPOCH
-    private var transcript = Transcript()
-    private var timer: Job? = null
+    private val mutableUnfinished = MutableStateFlow(0)
+
+    /** So viele verlassene Aufnahmen werden noch erkannt oder gespeichert. */
+    val unfinished: StateFlow<Int> = mutableUnfinished.asStateFlow()
+
+    /** Die Aufnahme auf dem Bildschirm. */
+    private var take: Take? = null
     private var startAfterSaving = false
 
-    /** Alles Gesprochene ist beim Erkenner. Erst ab dann heißt fehlender Text, dass niemand spricht. */
-    private var caughtUp = false
-
-    /** Die App ist weg, nur das schon Gesprochene wird noch erkannt. */
-    private var left = false
+    /** Text aus dem Hintergrund, der sich nicht speichern ließ. Er wird gezeigt, sobald der Bildschirm frei ist. */
+    private var rescued = ""
 
     /** Neue Aufnahme. Ein noch offener Entwurf wird vorher gespeichert und nicht verworfen. */
     fun start() {
         when (val current = state.value) {
-            is CaptureState.Listening -> {
-                // Die vorige Aufnahme wird noch erkannt, danach geht es von selbst los.
-                if (current.finishing) startAfterSaving = true
-                return
-            }
+            is CaptureState.Listening -> if (current.finishing) letGo() else return
             is CaptureState.Saving -> {
                 startAfterSaving = true
                 return
@@ -94,34 +95,27 @@ class CaptureFlow(
 
     private fun begin() {
         log("Aufnahme beginnt")
-        startedAt = now()
-        transcript = Transcript()
-        caughtUp = false
-        left = false
         mutableState.value = CaptureState.Listening()
-        val own = ++session
-        after(START_TIMEOUT) { conclude(Problem.RECORDING_FAILED) }
-        // Nachzügler einer alten Aufnahme dürfen nicht in der neuen landen.
-        speech.start { event -> if (session == own) onSpeech(event) }
+        // Erst merken, dann starten: Schon der erste Schritt kann scheitern.
+        Take().also { take = it }.start()
     }
 
-    fun finish() = stopListening("Fertig angetippt")
-
-    private fun stopListening(reason: String) {
-        val current = state.value as? CaptureState.Listening ?: return
-        if (current.finishing) return
-        log("Aufhören: $reason, bisher ${current.text.length} Zeichen")
-        mutableState.value = current.copy(finishing = true)
-        caughtUp = false
-        after(LOAD_TIMEOUT) { conclude(Problem.RECORDING_FAILED) }
-        speech.stop()
+    fun finish() {
+        take?.stop("Fertig angetippt")
     }
 
-    /** Wechselt zum Tippen und nimmt mit, was schon erkannt ist. */
+    /** Wechselt zum Tippen und nimmt mit, was schon erkannt ist. Fehlt noch etwas, kommt es als eigener Eintrag nach. */
     fun type() {
         if (state.value is CaptureState.Saving || state.value is CaptureState.Typing) return
-        val draft = if (state.value is CaptureState.Listening) transcript.text else ""
-        endSession()
+        val current = take
+        val draft = if (current?.caughtUp == true) {
+            take = null
+            current.cancel()
+            current.text
+        } else {
+            letGo()
+            ""
+        }
         mutableState.value = CaptureState.Typing(draft)
     }
 
@@ -144,7 +138,7 @@ class CaptureFlow(
     fun loadModel() {
         val current = state.value as? CaptureState.Typing ?: return
         mutableState.value = current.copy(problem = Problem.MODEL_LOADING)
-        speech.loadModel { result ->
+        newSpeech().loadModel { result ->
             val waiting = state.value as? CaptureState.Typing
             if (waiting?.problem == Problem.MODEL_LOADING) {
                 mutableState.value = waiting.copy(
@@ -161,18 +155,10 @@ class CaptureFlow(
     /** Die App ist nicht mehr zu sehen: aufhören zuzuhören und sichern, was gesprochen ist. */
     fun leave() {
         startAfterSaving = false
-        when (val current = state.value) {
+        when (state.value) {
             is CaptureState.Listening -> {
-                left = true
-                when {
-                    current.finishing -> Unit
-                    // Der Text ist auf dem Stand: gleich sichern, Android kann die App jederzeit beenden.
-                    !current.micReady || caughtUp && transcript.text.isNotBlank() -> {
-                        log("App verlassen während der Aufnahme")
-                        conclude(Problem.NOTHING_HEARD)
-                    }
-                    else -> stopListening("App verlassen")
-                }
+                letGo()
+                mutableState.value = settled(CaptureState.Idle)
             }
             is CaptureState.Typing -> saveDraft()
             else -> Unit
@@ -182,125 +168,194 @@ class CaptureFlow(
     /** Zurück zur Liste. Wie beim Verlassen geht nichts verloren, ein leeres Tippfeld wird einfach geschlossen. */
     fun close() {
         leave()
-        if ((state.value as? CaptureState.Typing)?.draft?.isBlank() == true) mutableState.value = CaptureState.Idle
+        if ((state.value as? CaptureState.Typing)?.draft?.isBlank() == true) mutableState.value = settled(CaptureState.Idle)
     }
 
     override fun onCleared() = leave()
 
-    private fun onSpeech(event: SpeechEvent) {
-        val current = state.value as? CaptureState.Listening ?: return
-        when (event) {
-            SpeechEvent.Ready -> {
-                log("Mikrofon bereit nach ${java.time.Duration.between(startedAt, now()).toMillis()} ms")
-                mutableState.value = current.copy(micReady = true)
-                if (!current.finishing) after(SLOW_START) {
-                    (state.value as? CaptureState.Listening)?.let { mutableState.value = it.copy(slow = true) }
-                    waitForRecognizer()
+    /** Gibt den Bildschirm frei. Das Mikrofon geht zu, das schon Gesprochene wird im Hintergrund fertig erkannt. */
+    private fun letGo() {
+        val old = take ?: return
+        take = null
+        if (!old.micReady) {
+            log("Aufnahme verlassen, bevor das Mikrofon offen war")
+            old.cancel()
+            return
+        }
+        mutableUnfinished.value++
+        old.stop("Aufnahme verlassen")
+    }
+
+    /** Eine Aufnahme mit eigenem Text und eigenen Uhren, auf dem Bildschirm oder im Hintergrund. */
+    private inner class Take {
+        private val speech = newSpeech()
+        private val startedAt = now()
+        private val transcript = Transcript()
+        private var timer: Job? = null
+        private var finishing = false
+        private var slow = false
+        private var over = false
+
+        /** Ab jetzt geht kein Wort verloren. */
+        var micReady = false
+            private set
+
+        /** Alles Gesprochene ist beim Erkenner. Erst ab dann heißt fehlender Text, dass niemand spricht. */
+        var caughtUp = false
+            private set
+
+        val text get() = transcript.text
+
+        fun start() {
+            after(START_TIMEOUT) { conclude(Problem.RECORDING_FAILED) }
+            speech.start(::onSpeech)
+        }
+
+        fun stop(reason: String) {
+            if (over || finishing) return
+            log("Aufhören: $reason, bisher ${text.length} Zeichen")
+            finishing = true
+            caughtUp = false
+            show()
+            waitForRecognizer()
+            speech.stop()
+        }
+
+        fun cancel() {
+            over = true
+            timer?.cancel()
+            speech.cancel()
+        }
+
+        private fun show() {
+            if (take === this) mutableState.value = CaptureState.Listening(text, micReady, finishing, slow)
+        }
+
+        private fun onSpeech(event: SpeechEvent) {
+            // Nachzügler einer beendeten Aufnahme zählen nicht mehr.
+            if (over) return
+            when (event) {
+                SpeechEvent.Ready -> {
+                    log("Mikrofon bereit nach ${age()} ms")
+                    micReady = true
+                    show()
+                    if (!finishing) after(SLOW_START) {
+                        slow = true
+                        show()
+                        waitForRecognizer()
+                    }
                 }
+                SpeechEvent.CaughtUp -> {
+                    log("Erkenner auf dem Stand nach ${age()} ms")
+                    caughtUp = true
+                    slow = false
+                    show()
+                    waitForText()
+                }
+                is SpeechEvent.Partial -> hear { transcript.partial(event.text) }
+                is SpeechEvent.Segment -> hear { transcript.segment(event.text) }
+                SpeechEvent.Finished -> conclude(Problem.NOTHING_HEARD)
+                is SpeechEvent.Failed -> conclude(
+                    when (event.failure) {
+                        SpeechFailure.NOTHING_HEARD -> Problem.NOTHING_HEARD
+                        SpeechFailure.MIC_DENIED -> Problem.MIC_DENIED
+                        SpeechFailure.MODEL_MISSING -> Problem.MODEL_MISSING
+                        SpeechFailure.NO_RECOGNIZER -> Problem.NO_RECOGNIZER
+                        SpeechFailure.BUSY, SpeechFailure.OTHER -> Problem.RECORDING_FAILED
+                    },
+                )
             }
-            SpeechEvent.CaughtUp -> {
-                log("Erkenner auf dem Stand nach ${java.time.Duration.between(startedAt, now()).toMillis()} ms")
-                caughtUp = true
-                mutableState.value = current.copy(slow = false)
-                waitForText()
-            }
-            is SpeechEvent.Partial -> {
-                transcript.partial(event.text)
-                show(current)
-            }
-            is SpeechEvent.Segment -> {
-                transcript.segment(event.text)
-                show(current)
-            }
-            SpeechEvent.Finished -> conclude(Problem.NOTHING_HEARD)
-            is SpeechEvent.Failed -> conclude(
-                when (event.failure) {
-                    SpeechFailure.NOTHING_HEARD -> Problem.NOTHING_HEARD
-                    SpeechFailure.MIC_DENIED -> Problem.MIC_DENIED
-                    SpeechFailure.MODEL_MISSING -> Problem.MODEL_MISSING
-                    SpeechFailure.NO_RECOGNIZER -> Problem.NO_RECOGNIZER
-                    SpeechFailure.BUSY, SpeechFailure.OTHER -> Problem.RECORDING_FAILED
-                },
-            )
         }
-    }
 
-    private fun show(current: CaptureState.Listening) {
-        val news = transcript.text != current.text
-        mutableState.value = current.copy(text = transcript.text)
-        when {
-            !news -> Unit
-            caughtUp -> waitForText()
-            else -> waitForRecognizer()
-        }
-    }
-
-    /** Der Erkenner lädt oder holt auf. Das Mikrofon bleibt offen, der Ton wartet im Arbeitsspeicher. */
-    private fun waitForRecognizer() = after(LOAD_TIMEOUT) { conclude(Problem.RECORDING_FAILED) }
-
-    /** Die Sitzung endet nur, wenn die App sie beendet. Deshalb hat die App eine eigene Stille-Uhr. */
-    private fun waitForText() {
-        when {
-            (state.value as? CaptureState.Listening)?.finishing == true ->
-                after(ANSWER_TIMEOUT) { conclude(Problem.NOTHING_HEARD) }
-            transcript.text.isBlank() -> after(FIRST_WORD_TIMEOUT) { stopListening("kein Wort gehört") }
-            else -> after(SILENCE) { stopListening("Stille-Uhr der App") }
-        }
-    }
-
-    /** Einziger Ausgang einer Aufnahme: Text speichern, und nur ohne Text das Problem zeigen. */
-    private fun conclude(problem: Problem) {
-        val text = transcript.text
-        log("Aufnahme zu Ende, ${text.length} Zeichen" + if (text.isBlank()) ", $problem" else "")
-        endSession()
-        when {
-            text.isNotBlank() -> store(text, startedAt)
-            startAfterSaving -> {
-                startAfterSaving = false
-                begin()
+        private fun hear(change: () -> Unit) {
+            val before = text
+            change()
+            show()
+            when {
+                text == before -> Unit
+                caughtUp -> waitForText()
+                else -> waitForRecognizer()
             }
-            // Wer ohne ein Wort geht, will keine Meldung. Ging dagegen etwas schief, steht es beim Zurückkommen da.
-            left && problem == Problem.NOTHING_HEARD -> mutableState.value = CaptureState.Idle
-            else -> mutableState.value = CaptureState.Typing(problem = problem)
         }
-    }
 
-    private fun endSession() {
-        session++
-        timer?.cancel()
-        speech.cancel()
+        /** Der Erkenner lädt oder holt auf. Das Mikrofon bleibt offen, der Ton wartet im Arbeitsspeicher. */
+        private fun waitForRecognizer() = after(LOAD_TIMEOUT) { conclude(Problem.RECORDING_FAILED) }
+
+        /** Die Sitzung endet nur, wenn die App sie beendet. Deshalb hat die App eine eigene Stille-Uhr. */
+        private fun waitForText() = when {
+            finishing -> after(ANSWER_TIMEOUT) { conclude(Problem.NOTHING_HEARD) }
+            text.isBlank() -> after(FIRST_WORD_TIMEOUT) { stop("kein Wort gehört") }
+            else -> after(SILENCE) { stop("Stille-Uhr der App") }
+        }
+
+        /** Einziger Ausgang einer Aufnahme: Text speichern, und nur ohne Text das Problem zeigen. */
+        private fun conclude(problem: Problem) {
+            log("Aufnahme zu Ende, ${text.length} Zeichen" + if (text.isBlank()) ", $problem" else "")
+            cancel()
+            if (take === this) {
+                take = null
+                if (text.isNotBlank()) store(text, startedAt) else mutableState.value = CaptureState.Typing(problem = problem)
+            } else {
+                storeUnseen(if (text.isBlank() && problem == Problem.RECORDING_FAILED) lostText else text, startedAt)
+            }
+        }
+
+        private fun age() = Duration.between(startedAt, now()).toMillis()
+
+        private fun after(time: KotlinDuration, action: () -> Unit) {
+            timer?.cancel()
+            timer = scope.launch {
+                delay(time)
+                action()
+            }
+        }
     }
 
     private fun store(text: String, createdAt: Instant) {
         mutableState.value = CaptureState.Saving(text)
         scope.launch {
-            try {
-                save(Thought(text = text.trim(), createdAt = createdAt))
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
+            if (!saved(text, createdAt)) {
                 // Der Text bleibt sichtbar stehen und lässt sich erneut speichern.
                 startAfterSaving = false
                 mutableState.value = CaptureState.Typing(text, Problem.SAVE_FAILED)
-                return@launch
-            }
-            log("Gespeichert")
-            if (startAfterSaving) {
+            } else if (startAfterSaving) {
                 // Ohne Umweg über Saved, sonst schließt sich der Aufnahme-Bildschirm der Kachel.
                 startAfterSaving = false
                 begin()
             } else {
-                mutableState.value = CaptureState.Saved(text.trim())
+                mutableState.value = settled(CaptureState.Saved(text.trim()))
             }
         }
     }
 
-    private fun after(time: Duration, action: () -> Unit) {
-        timer?.cancel()
-        timer = scope.launch {
-            delay(time)
-            action()
+    private fun storeUnseen(text: String, createdAt: Instant) {
+        scope.launch {
+            if (text.isNotBlank() && !saved(text, createdAt)) {
+                rescued = listOf(rescued, text).filter { it.isNotEmpty() }.joinToString("\n")
+                val current = state.value
+                if (current is CaptureState.Idle || current is CaptureState.Saved) mutableState.value = settled(current)
+            }
+            mutableUnfinished.value--
         }
+    }
+
+    private suspend fun saved(text: String, createdAt: Instant): Boolean {
+        try {
+            save(Thought(text = text.trim(), createdAt = createdAt))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            log("Speichern gescheitert: ${e.javaClass.simpleName}")
+            return false
+        }
+        log("Gespeichert")
+        return true
+    }
+
+    /** Der nächste Ruhezustand, außer es wartet noch geretteter Text. */
+    private fun settled(next: CaptureState): CaptureState {
+        if (rescued.isEmpty()) return next
+        return CaptureState.Typing(rescued, Problem.SAVE_FAILED).also { rescued = "" }
     }
 
     companion object {

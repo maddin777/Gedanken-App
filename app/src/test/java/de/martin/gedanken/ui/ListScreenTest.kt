@@ -50,7 +50,7 @@ class ListScreenTest {
 
     private fun show(vararg thoughts: Thought): FakeThoughtDao {
         val dao = FakeThoughtDao(*thoughts)
-        val flow = CaptureFlow(speech, { dao.insert(it) }, scope, { now })
+        val flow = CaptureFlow({ speech }, { dao.insert(it) }, scope, "Aufnahme nicht erkannt", { now })
         val list = ListModel(dao, scope, { now }, { ZoneId.of("Europe/Berlin") })
         compose.setContent { GedankenTheme { GedankenScreen(flow, list, onRecord = flow::start) } }
         return dao

@@ -51,7 +51,7 @@ open class GedankenApp : Application() {
     }
 
     fun captureFlow() = CaptureFlow(
-        speech = speechInput(),
+        newSpeech = ::speechInput,
         save = { thought ->
             try {
                 thoughts().insert(thought)
@@ -63,6 +63,7 @@ open class GedankenApp : Application() {
             }
         },
         scope = scope,
+        lostText = getString(R.string.capture_lost),
         log = { Log.i("Gedanken", it) },
     )
 
