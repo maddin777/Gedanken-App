@@ -1,6 +1,7 @@
 package de.martin.gedanken.data
 
 import java.time.Instant
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
@@ -10,7 +11,11 @@ class FakeThoughtDao(vararg start: Thought) : ThoughtDao {
     val all = MutableStateFlow(start.toList())
     var error: Exception? = null
 
+    /** Größer als 0, wenn es darauf ankommt, dass Speichern wie in echt einen Moment dauert. */
+    var insertMillis = 0L
+
     override suspend fun insert(thought: Thought): Long {
+        if (insertMillis > 0) delay(insertMillis)
         error?.let { throw it }
         val id = (all.value.maxOfOrNull { it.id } ?: 0) + 1
         all.value += thought.copy(id = id)

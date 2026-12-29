@@ -4,8 +4,9 @@
 > Nach jeder fertigen Einheit aktualisieren. Eine frische Sitzung muss allein hieraus weitermachen koennen.
 
 ## Aktuell
-Vertrag ist seit 29.12.2026 `aktiv`. Einheiten 1 bis 5 sind fertig. Die App nimmt auf, speichert selbst und zeigt die Liste.
-Sie ist auf dem Pixel installiert. Als Nächstes Einheit 6 (Kachel), sobald der Nutzer das Startzeichen gibt.
+Vertrag ist seit 29.12.2026 `aktiv`. Einheiten 1 bis 6 sind fertig. Die App nimmt auf, speichert selbst, zeigt die Liste
+und hat eine Kachel. Sie ist auf dem Pixel installiert, die Kachel muss der Nutzer noch in die Schnelleinstellungen ziehen.
+Als Nächstes Einheit 7 (Gerätetest, Haltepunkt), sobald der Nutzer das Startzeichen gibt.
 Nach gewollten Änderungen am Aussehen Soll-Bilder neu aufnehmen (`gradlew testDebugUnitTest -PneueBilder`) und ansehen.
 In der Datenbank auf dem Handy stehen schon echte Einträge des Nutzers: nur mit `adb install -r` aktualisieren, nie
 deinstallieren oder App-Daten löschen.
@@ -20,7 +21,7 @@ Fehlersuche am Gerät: `adb logcat -s Gedanken` mitlaufen lassen (Abläufe ohne 
 - [x] 3. Datenhaltung: Tabelle `thought`, speichern, ändern, abhaken, zurückholen, nach Datum gruppieren | Beleg: ThoughtDaoTest, DateGroupingTest (Mitternacht, Zeitumstellung, leere Liste)
 - [x] 4. Aufnahme-Ablauf mit Schnittstelle und Attrappe, Probe-Bildschirm entfernen: live mitlesen, automatisch speichern, Tippen als Ausweg | Beleg: CaptureFlowTest (Erfolg, Abbruch nach Teiltext speichert, nichts verstanden, Mikrofon verweigert, Sprachmodell fehlt, App verlassen)
 - [x] 5. Liste: Gruppen Heute/Gestern/Datum, Abhaken blendet aus, Rückgängig, Text bearbeiten, großer Aufnahmeknopf, Hell und Dunkel | Beleg: ListScreenTest, ScreenshotTest (Bilder in docs/screenshots)
-- [ ] 6. Schnellstart: Kachel in den Schnelleinstellungen öffnet die Aufnahme und hört sofort zu; bei gesperrtem Handy ohne Liste | Beleg: CaptureLaunchTest (Start per Kachel-Intent beginnt Aufnahme, gesperrt zeigt keine Einträge)
+- [x] 6. Schnellstart: Kachel in den Schnelleinstellungen öffnet die Aufnahme und hört sofort zu; bei gesperrtem Handy ohne Liste | Beleg: CaptureLaunchTest (Start per Kachel-Intent beginnt Aufnahme, gesperrt zeigt keine Einträge)
 - [ ] 7. ⏸ Durchlauf am Gerät mit Screenshots: Kachel, Sperrbildschirm, Flugmodus, Abhaken, Neustart des Handys, große Schrift | Beleg: docs/geraetetest.md mit Ergebnis je Punkt, danach check.ps1 Exit 0
 - [ ] 8. README (Bedienung, Installation), Gesamt-Check, `/harness-abschluss` mit Prüfer und `harness-stille-fehler` für Aufnahme und Datenbank | Beleg: check.ps1 Exit 0, Prüfer-Urteil BESTANDEN
 
@@ -43,8 +44,22 @@ Fehlersuche am Gerät: `adb logcat -s Gedanken` mitlaufen lassen (Abläufe ohne 
   mit gespieltem Erkenner), ScreenshotTest (8 Soll-Bilder in docs/screenshots, angesehen), check.ps1 Exit 0 mit 61 Tests.
   Gegenprobe: acht eingebaute Fehler, jeder fällt auf. Am Pixel aktualisiert, startet ohne Absturz, alle Einträge noch da.
   Die Liste selbst ist am Gerät noch nicht angesehen (Einheit 7).
+- 29.12.2026, Einheit 6: Kachel `CaptureTile` öffnet `CaptureActivity`, die sofort zuhört. Belege: CaptureLaunchTest (12, echte
+  Activities und Kachel), ManifestPermissionTest (nur dieser Bildschirm darf über die Sperre), check.ps1 Exit 0 mit 75
+  Tests. Gegenprobe: acht eingebaute Fehler, jeder fällt auf. Am Pixel aktualisiert, Android kennt die Kachel.
+  Am Gerät noch nicht geprüft: Kachel antippen, gesperrtes Handy, zweite Aufnahme während einer laufenden (Einheit 7).
 
 ## Entscheidungen
+- 29.12.2026: Die Kachel hat einen eigenen Bildschirm in eigener Aufgabe. Er kennt die Liste nicht, sie kann also über der
+  Sperre nicht erscheinen. Entsperrt öffnet sich nach dem Speichern die Liste, gesperrt steht 2 s "Gespeichert" da.
+- 29.12.2026: Mikrofon nur über `GedankenApp.record`. Startet ein zweiter Bildschirm eine Aufnahme, wird die laufende vorher
+  beendet und gespeichert. Tests, die Activities öffnen, müssen sie wieder schließen, sonst hängen spätere Compose-Tests
+  im selben Prozess 60 s (42 von 42 Läufen, nach dem Aufräumen 0 von 42).
+- 29.12.2026: Für Einheit 7: Zuerst die Kachel bei gesperrtem Handy prüfen. Folgt im Protokoll auf "Aufnahme beginnt" sofort
+  "App verlassen während der Aufnahme", schließt Android den Bildschirm kurz beim Einblenden. Dann beide Überschneidungen
+  mit dem echten Erkenner: Kachel während App-Aufnahme und umgekehrt (die Attrappe kennt kein "Erkenner belegt").
+  Nach einem Neustart geht die Kachel vor dem ersten Entsperren nicht, weil die Datenbank dann noch verschlüsselt ist.
+  Die Kachel nicht ohne Zustimmung des Nutzers per adb hinzufügen oder antippen, das schaltet sein Mikrofon ein.
 - 29.12.2026: Der Bildvergleich lässt keine abweichenden Bildpunkte zu. Mit 0,05 % Spielraum fielen einzelne falsche Zeichen
   nicht auf. Testklassen laufen in bis zu drei Prozessen, check.ps1 braucht so 40 bis 50 statt 110 Sekunden.
 - 29.12.2026: Verlässt man die App beim Ändern eines Eintrags, wird die Änderung gespeichert. Die Zurück-Taste und

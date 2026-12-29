@@ -84,6 +84,12 @@ class ScreenshotTest {
 
     @Test
     @Config(qualifiers = "+night")
+    fun gespeichertBeiGesperrtemHandy() = shot("gesperrt-gespeichert-dunkel") {
+        CaptureScreen(CaptureState.Saved("Ich wollte Mama anrufen"), noActions)
+    }
+
+    @Test
+    @Config(qualifiers = "+night")
     fun nichtsVerstanden() = shot("nichts-verstanden-dunkel") {
         CaptureScreen(CaptureState.Typing(problem = Problem.NOTHING_HEARD), noActions)
     }

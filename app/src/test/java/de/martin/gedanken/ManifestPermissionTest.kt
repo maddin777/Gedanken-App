@@ -28,6 +28,17 @@ class ManifestPermissionTest {
         assertTrue("queries: $actions", "android.speech.RecognitionService" in actions)
     }
 
+    @Test
+    fun `nur der Aufnahme-Bildschirm erscheint über der Sperre, und andere Apps können ihn nicht öffnen`() {
+        val nodes = manifest("debug").getElementsByTagName("activity")
+        val overLock = (0 until nodes.length).map { nodes.item(it) as Element }
+            .filter { it.getAttributeNS(ANDROID_NS, "showWhenLocked") == "true" }
+        assertEquals(
+            listOf("de.martin.gedanken.capture.CaptureActivity" to "false"),
+            overLock.map { it.getAttributeNS(ANDROID_NS, "name") to it.getAttributeNS(ANDROID_NS, "exported") },
+        )
+    }
+
     private fun assertNoInternet(variant: String) {
         val permissions = listOf("uses-permission", "uses-permission-sdk-23").flatMap { names(manifest(variant), it) }
         assertFalse("Berechtigungen: $permissions", "android.permission.INTERNET" in permissions)

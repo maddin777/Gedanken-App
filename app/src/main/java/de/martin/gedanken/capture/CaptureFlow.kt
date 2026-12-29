@@ -72,6 +72,10 @@ class CaptureFlow(
             }
             else -> Unit
         }
+        begin()
+    }
+
+    private fun begin() {
         log("Aufnahme beginnt")
         val own = ++session
         startedAt = now()
@@ -150,7 +154,7 @@ class CaptureFlow(
     /** Zurück zur Liste. Wie beim Verlassen geht nichts verloren, ein leeres Tippfeld wird einfach geschlossen. */
     fun close() {
         leave()
-        if (state.value is CaptureState.Typing) mutableState.value = CaptureState.Idle
+        if ((state.value as? CaptureState.Typing)?.draft?.isBlank() == true) mutableState.value = CaptureState.Idle
     }
 
     override fun onCleared() = leave()
@@ -206,20 +210,23 @@ class CaptureFlow(
     private fun store(text: String, createdAt: Instant) {
         mutableState.value = CaptureState.Saving(text)
         scope.launch {
-            mutableState.value = try {
+            try {
                 save(Thought(text = text.trim(), createdAt = createdAt))
-                log("Gespeichert")
-                CaptureState.Saved(text.trim())
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 // Der Text bleibt sichtbar stehen und lässt sich erneut speichern.
                 startAfterSaving = false
-                CaptureState.Typing(text, Problem.SAVE_FAILED)
+                mutableState.value = CaptureState.Typing(text, Problem.SAVE_FAILED)
+                return@launch
             }
+            log("Gespeichert")
             if (startAfterSaving) {
+                // Ohne Umweg über Saved, sonst schließt sich der Aufnahme-Bildschirm der Kachel.
                 startAfterSaving = false
-                start()
+                begin()
+            } else {
+                mutableState.value = CaptureState.Saved(text.trim())
             }
         }
     }

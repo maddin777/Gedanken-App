@@ -10,6 +10,7 @@
     <string name="capture_type">Tippen</string>
     <string name="capture_type_hint">Gedanke aufschreiben</string>
     <string name="capture_save">Speichern</string>
+    <string name="capture_saved">Gespeichert</string>
     <string name="capture_speak">Sprechen</string>
     <string name="capture_allow_mic">Mikrofon erlauben</string>
     <string name="capture_load_model">Sprachmodell laden</string>

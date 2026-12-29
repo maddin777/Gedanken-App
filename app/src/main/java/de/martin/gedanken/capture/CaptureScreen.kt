@@ -1,5 +1,6 @@
 package de.martin.gedanken.capture
 
+import android.view.HapticFeedbackConstants
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -14,6 +15,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
@@ -42,7 +44,12 @@ fun CaptureScreen(state: CaptureState, actions: CaptureActions) {
             is CaptureState.Listening -> Listening(state, actions)
             is CaptureState.Typing -> Typing(state, actions)
             is CaptureState.Saving -> Body(state.text)
-            CaptureState.Idle, is CaptureState.Saved -> Unit // Dann ist die Liste zu sehen.
+            // Nur bei der Kachel zu sehen, in der App steht dann schon die Liste da.
+            is CaptureState.Saved -> {
+                Title(R.string.capture_saved)
+                Body(state.text)
+            }
+            CaptureState.Idle -> Unit
         }
     }
 }
@@ -98,6 +105,15 @@ private fun ColumnScope.Body(text: String) = Text(
     style = MaterialTheme.typography.headlineMedium,
     modifier = Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
 )
+
+/** Kurze Vibration beim Speichern, soweit das Handy sie für Berührungen erlaubt. */
+@Composable
+fun SavedHaptic(state: CaptureState) {
+    val view = LocalView.current
+    LaunchedEffect(state) {
+        if (state is CaptureState.Saved) view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+    }
+}
 
 @Composable
 private fun KeepScreenOn() {

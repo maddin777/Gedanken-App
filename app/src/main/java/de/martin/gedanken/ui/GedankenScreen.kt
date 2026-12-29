@@ -1,17 +1,15 @@
 package de.martin.gedanken.ui
 
-import android.view.HapticFeedbackConstants
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
-import androidx.compose.ui.platform.LocalView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.martin.gedanken.capture.CaptureActions
 import de.martin.gedanken.capture.CaptureFlow
 import de.martin.gedanken.capture.CaptureScreen
 import de.martin.gedanken.capture.CaptureState
+import de.martin.gedanken.capture.SavedHaptic
 import de.martin.gedanken.list.EditScreen
 import de.martin.gedanken.list.ListModel
 import de.martin.gedanken.list.ListScreen
@@ -25,10 +23,7 @@ fun GedankenScreen(flow: CaptureFlow, list: ListModel, onRecord: () -> Unit) {
     val notice by list.notice.collectAsStateWithLifecycle()
     val groups by list.groups.collectAsStateWithLifecycle()
 
-    val view = LocalView.current
-    LaunchedEffect(capture) {
-        if (capture is CaptureState.Saved) view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
-    }
+    SavedHaptic(capture)
 
     // Merkt sich, wohin die Liste gescrollt war, während ein anderer Bildschirm zu sehen ist.
     val savedState = rememberSaveableStateHolder()
