@@ -4,10 +4,8 @@
 > Nach jeder fertigen Einheit aktualisieren. Eine frische Sitzung muss allein hieraus weitermachen koennen.
 
 ## Aktuell
-Vertrag ist seit 29.12.2026 `aktiv`. Einheiten 1 bis 7 sind fertig, der Gerätetest ist bestanden (docs/geraetetest.md). Die App
-nimmt selbst auf (`BufferedSpeechInput`), speichert selbst, zeigt die Liste und hat eine Kachel. Sie ist auf dem Pixel
-installiert. Einheit 8 läuft: README steht, notierte Schwächen sind behoben, Prüfer-Urteil BESTANDEN (4c4e795).
-Es fehlt nur die kurze Probe mit echtem Mikrofon am endgültigen Stand, danach Vertrag schließen.
+Kein aktiver Vertrag. Version 0.1 ist fertig, geprüft und auf dem Pixel installiert. Nächste Schritte entscheidet der Nutzer,
+die offenen Kleinigkeiten stehen unter Entscheidungen (30.12.2026).
 Nach gewollten Änderungen am Aussehen Soll-Bilder neu aufnehmen (`gradlew testDebugUnitTest -PneueBilder`) und ansehen.
 In der Datenbank auf dem Handy stehen schon echte Einträge des Nutzers: nur mit `adb install -r` aktualisieren, nie
 deinstallieren oder App-Daten löschen.
@@ -17,14 +15,6 @@ Fehlersuche am Gerät: `adb logcat -s Gedanken` mitlaufen lassen (Abläufe ohne 
 <!-- Einheiten in Reihenfolge, jede klein und pruefbar: "- [ ] 1. Was | Beleg: welcher Test/Check".
      Wird mit dem Vertrag entworfen und vom Nutzer freigegeben. Abhaken mit [x] (+ Commit).
      Schritte aendern/ergaenzen/streichen: unter "Entscheidungen" begruenden und dem Nutzer berichten. -->
-- [x] 1. Projektgerüst (Gradle-Wrapper, `:app` mit Compose, .gitignore) und check.ps1 mit Tests, Lint und Debug-Build | Beleg: check.ps1 Exit 0, ManifestPermissionTest (kein INTERNET), Gegenprobe: absichtlich kaputter Test macht check.ps1 rot
-- [x] 2. ⏸ Sprachprobe am Handy: vorläufiger Probe-Bildschirm, deutsches Sprachmodell vorher laden, dann spricht der Nutzer 10 feste Sätze im Flugmodus, 3 davon mit 3 s Pause | Beleg: docs/sprachprobe.md vollständig (Soll/Ist je Satz, Urteil bestanden oder durchgefallen); wird bei beiden Urteilen abgehakt, Maßstab siehe CONTRACT.md
-- [x] 3. Datenhaltung: Tabelle `thought`, speichern, ändern, abhaken, zurückholen, nach Datum gruppieren | Beleg: ThoughtDaoTest, DateGroupingTest (Mitternacht, Zeitumstellung, leere Liste)
-- [x] 4. Aufnahme-Ablauf mit Schnittstelle und Attrappe, Probe-Bildschirm entfernen: live mitlesen, automatisch speichern, Tippen als Ausweg | Beleg: CaptureFlowTest (Erfolg, Abbruch nach Teiltext speichert, nichts verstanden, Mikrofon verweigert, Sprachmodell fehlt, App verlassen)
-- [x] 5. Liste: Gruppen Heute/Gestern/Datum, Abhaken blendet aus, Rückgängig, Text bearbeiten, großer Aufnahmeknopf, Hell und Dunkel | Beleg: ListScreenTest, ScreenshotTest (Bilder in docs/screenshots)
-- [x] 6. Schnellstart: Kachel in den Schnelleinstellungen öffnet die Aufnahme und hört sofort zu; bei gesperrtem Handy ohne Liste | Beleg: CaptureLaunchTest (Start per Kachel-Intent beginnt Aufnahme, gesperrt zeigt keine Einträge)
-- [x] 7. ⏸ Durchlauf am Gerät mit Screenshots: Kachel, Sperrbildschirm, Flugmodus, Abhaken, Neustart des Handys, große Schrift | Beleg: docs/geraetetest.md mit Ergebnis je Punkt, danach check.ps1 Exit 0
-- [ ] 8. README (Bedienung, Installation), Gesamt-Check, `/harness-abschluss` mit Prüfer und `harness-stille-fehler` für Aufnahme und Datenbank | Beleg: check.ps1 Exit 0, Prüfer-Urteil BESTANDEN
 
 ## Erledigt
 - 29.12.2026, Einheit 1: Projektgerüst und `check.ps1` (testDebugUnitTest, lintDebug, assembleDebug). Belege:
@@ -53,6 +43,9 @@ Fehlersuche am Gerät: `adb logcat -s Gedanken` mitlaufen lassen (Abläufe ohne 
   Flugmodus, Abhaken mit Rückgängig, größte Schrift, Neustart. Dabei gefunden und behoben: belegter Erkenner beim Ablösen
   (Fehler 8 und 11), verlorene Aufnahme nach einem Neustart, verlorener Satz beim schnellen Verlassen der App. Belege:
   docs/geraetetest.md, check.ps1 Exit 0 (99 Tests), 12 eingebaute Fehler alle erkannt, `SpeechOnDeviceProbe` am Pixel grün.
+- 30.12.2026, Einheit 8 (Commits 1d1ab5c bis zum Abschluss): README, vier notierte Schwächen behoben, `/harness-abschluss`.
+  Prüfer: zweimal DURCHGEFALLEN, dann BESTANDEN (4c4e795), stille Fehler zuletzt ohne schweren Befund. Belege: check.ps1 Exit 0
+  mit 132 Tests, Gegenproben unter Entscheidungen, Geräteprobe mit echtem Mikrofon bestanden (docs/geraetetest.md, Runde 5).
 
 ## Entscheidungen
 - 29.12.2026: Jede Aufnahme hat eigenen Text und eigene Uhren (`CaptureFlow.Take`). Wer sie verlässt (Zurück, Tippen, App
@@ -158,3 +151,5 @@ Nichts. (Neustart-Problem aus Einheit 7 behoben, siehe docs/geraetetest.md, Rund
 ## Archiv (Plaene abgeschlossener Vertraege)
 <!-- Ausserhalb von "## Plan", damit die Harness alte abgehakte Einheiten nicht als Haltepunkt des
      laufenden Vertrags liest. Beim Abschluss eines Vertrags seinen Plan hierher verschieben. -->
+- 30.12.2026, Vertrag "Gedanken v0.1", 8 Einheiten: Projektgerüst, Sprachprobe, Datenhaltung, Aufnahme-Ablauf, Liste, Kachel,
+  Gerätetest, README und Abschluss. Belege unter Erledigt.

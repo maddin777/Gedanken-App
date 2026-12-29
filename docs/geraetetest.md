@@ -90,7 +90,7 @@ In Einheit 8 kam dazu, dass eine verlassene Aufnahme sofort als vorläufiger Ein
 fertig erkannt wird. Auch die Spracheingabe wurde dabei geändert (zweiter Versuch bis zum ersten Text, sofortige Meldung,
 wenn Erkenner oder Mikrofon ausfallen). Proben mit diesem Stand (30.12.2026, 00:12 bis 00:14), alle vier bestanden: Pause im
 Satz, zwei Aufnahmen überschneiden sich, verlassen bevor Text da ist, dazu neu `stilleVerlassen` (nichts gesagt und nach 0,5
-oder 3 s verlassen, der vorläufige Eintrag verschwindet wieder). Mit echtem Mikrofon ist dieser Stand noch nicht geprüft.
+oder 3 s verlassen, der vorläufige Eintrag verschwindet wieder). Mit echtem Mikrofon: Runde 5.
 
 So läuft die Probe erneut (nie `connectedAndroidTest`, das löscht die App samt Einträgen):
 `gradlew assembleDebugAndroidTest`, dann `adb install -r -t` mit der APK aus `app/build/outputs/apk/androidTest/debug`, dann
@@ -113,3 +113,14 @@ Aufnahme nach einem Neustart dauert so lange, sonst arbeitet der Erkenner nach h
 
 Zum fehlenden "Test": Ob es gesprochen wurde, ist nicht belegt. Mit der Computerstimme kam derselbe Satz sechsmal von sechs
 vollständig an (0,2 s und 3 s Stille davor, `SpeechOnDeviceProbe.erstesWort`, 23:19 bis 23:20).
+
+## Runde 5 (endgültiger Stand, 4c4e795)
+
+30.12.2026, der Nutzer hat gesprochen, die Prüfsumme der App auf dem Handy war gleich der des geprüften Builds. Alle 23 Einträge
+von vorher sind noch da, dazu genau die drei neuen.
+
+| Probe | Ergebnis | Beleg |
+|---|---|---|
+| Kachel im Flugmodus, ohne weiteren Tipp | bestanden | "Test 15, Flugmodus", Aufnahme ab 00:26:31, vollständig. Dass Flugmodus und Kachel benutzt wurden, sagt der Nutzer. |
+| Sprechen, sofort "Tippen", speichern | bestanden | "Test 16, tippen" um 00:27:05, auch das letzte Wort ist da, kein doppelter Eintrag. |
+| Neustart, sprechen, Bildschirm sofort aus | bestanden | Neustart 00:27:26, Aufnahme ab 00:28:06. Der Erkenner war nach 46 s auf dem Stand, um 00:28:53 meldet das Protokoll "Text ergänzt": Aus dem vorläufigen Eintrag wurde "Test 17, Neustart". |

@@ -10,7 +10,7 @@ Den Block unten liest die Harness maschinell: `schluessel: wert` oder `schluesse
 `- eintrag`-Zeilen darunter.
 
 ```harness
-status: aktiv
+status: erledigt
 ziel: Android-App "Gedanken" v0.1 - einen Gedanken mit einem Tipp einsprechen, er steht als Text in einer nach Datum sortierten Liste und verschwindet beim Abhaken
 ergebnis: installierte Debug-APK auf dem Pixel 7 Pro des Nutzers, ein Commit pro Einheit
 scope:
