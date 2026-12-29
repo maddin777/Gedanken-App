@@ -170,9 +170,8 @@ class CaptureFlowTest {
         assertEquals(listOf("Unterlagen und Schlüssel."), texts())
     }
 
-    /** Am Pixel gemessen: Nach einem Neustart lädt der Erkenner 13 s, vorher gab die App nach 5 s auf. */
     @Test
-    fun `lädt der Erkenner nach einem Neustart lange, wartet die App und sagt es`() = runTest {
+    fun `meldet sich der Erkenner lange nicht, wartet die App und sagt es`() = runTest {
         val flow = flow()
         flow.start()
         advanceTimeBy(CaptureFlow.SLOW_START + 1.milliseconds)

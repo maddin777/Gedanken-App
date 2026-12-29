@@ -23,7 +23,7 @@ import kotlinx.coroutines.launch
 sealed interface CaptureState {
     data object Idle : CaptureState
 
-    /** [slow]: Der Erkenner lädt ungewöhnlich lange, etwa nach einem Neustart des Handys. */
+    /** [slow]: Der Erkenner meldet sich ungewöhnlich lange nicht. */
     data class Listening(
         val text: String = "",
         val micReady: Boolean = false,
@@ -271,8 +271,8 @@ class CaptureFlow(
 
     companion object {
         /**
-         * So lange darf der Start dauern. Normal sind 0,25 s, nach einem Neustart des Handys lädt das Sprachmodell aber
-         * gut 13 s. Wer vorher abbricht, lässt es wieder von vorn anfangen.
+         * So lange darf es bis zur Meldung "bereit" dauern, normal sind 0,25 s. Achtung: Nach einem Neustart des Handys
+         * kommt die Meldung, obwohl das Sprachmodell noch 20 s lädt (docs/geraetetest.md, Runde 3).
          */
         val START_TIMEOUT = 40.seconds
         val SLOW_START = 2.seconds

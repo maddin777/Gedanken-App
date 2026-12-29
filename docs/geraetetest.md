@@ -28,11 +28,32 @@ Der Nutzer meldete: alles geklappt, nur nach dem Neustart habe die App mehrmals 
 | B. Flugmodus über die Kachel | gespeichert | Start über die Kachel 22:22:22, Ende durch die Stille-Uhr, "Text Test 8. Flugmodus!". Dass der Flugmodus an war, sagt nur der Nutzer, das Protokoll des Systems ging mit dem Neustart verloren. |
 | C. Abhaken und Rückgängig | Abhaken belegt | Fünf Testeinträge zwischen 22:22:51 und 22:22:53 abgehakt. Ein Rückgängig ist in den Daten nicht zu sehen. |
 | D. Größte Schrift | bestanden laut Nutzer | Keine Auffälligkeit gemeldet. Sonst ist auf dem Handy 130 % eingestellt. |
-| E. Neustart | **Fehler gefunden** | Alle Einträge noch da. Drei Aufnahmen über die Kachel (22:25:12, 22:25:29, 22:25:46) blieben leer: Die App gab nach 5 s ohne bereites Mikrofon auf. Die Verbindung zum Erkenner endete jeweils erst 13,1 bis 13,2 s nach dem Öffnen des Mikrofons, vermutlich lädt er so lange das Sprachmodell. Jeder Abbruch ließ ihn von vorn beginnen. Nach dem Tippen eines Eintrags ging es wieder, "Test 9. Neustart?" um 22:26:31. |
+| E. Neustart | **Fehler gefunden** | Alle Einträge noch da. Drei Aufnahmen über die Kachel (22:25:12, 22:25:29, 22:25:46) blieben leer: Zuerst vermutet: Die App gibt nach 5 s ohne bereites Mikrofon auf. (Diese Erklärung war falsch, siehe Runde 3.) Nach dem Tippen eines Eintrags ging es wieder, "Test 9. Neustart?" um 22:26:31. |
 
-**Behoben nach Runde 2:** Die App wartet jetzt bis zu 40 s auf den Erkenner und sagt nach 2 s, dass er noch lädt. Fehler 11
+**Geändert nach Runde 2:** Die App wartet jetzt bis zu 40 s auf den Erkenner und sagt nach 2 s, dass er noch lädt. Fehler 11
 führt wie Fehler 8 zu einem neuen Versuch, solange noch nichts erkannt ist. Das Protokoll nennt Abhaken und Rückgängig.
 
-## Runde 3
+## Runde 3 (mit den Änderungen aus Runde 2)
 
-Noch offen: A und B zusammen, C mit Rückgängig, E.
+| Probe | Ergebnis | Beleg |
+|---|---|---|
+| A und B. App-Aufnahme, dann Kachel, beides im Flugmodus | bestanden | Flugmodus alle 2 s abgefragt: an von 22:32:13 bis 22:32:48. "Test 10, App" um 22:32:33 gespeichert. Kachel: Fehler 11, neuer Versuch, Mikrofon nach 550 ms bereit, ohne weiteren Tipp "Test 11, Kachel" um 22:32:42 gespeichert, Liste öffnet sich. |
+| C. Abhaken und Rückgängig | bestanden | Eintrag 14 um 22:33:03 abgehakt, 0,7 s später zurückgeholt, in der Datenbank wieder offen. |
+| E. Neustart | **Fehler besteht weiter** | Alle 20 Einträge noch da. Kachel um 22:35:51, kein Wort erkannt, siehe unten. |
+
+**Was nach dem Neustart passiert** (Protokoll des Erkenners von Google):
+
+| Zeit | Ereignis |
+|---|---|
+| 22:35:51,4 | Erkenner beginnt, das Sprachmodell zu laden |
+| 22:35:51,7 | Er meldet der App trotzdem "bereit", die App zeigt "Ich höre zu ..." |
+| 22:35:56,7 | Er schließt nach 5,0 s das Mikrofon, kurz darauf meldet er einen Schreibfehler am vollen Tonpuffer. Die App erfährt davon nichts. |
+| 22:36:01,7 | Die App hört nach 10 s ohne Wort auf |
+| 22:36:11,5 | Das Sprachmodell ist geladen, 20 s nach dem Start. Die Aufnahme endet ohne Ergebnis. |
+
+Die 13 s aus Runde 2 waren keine Ladezeit, sondern die Wartezeiten der App (10 s ohne Wort und 3 s Nachfrist). Die längere
+Wartezeit aus Runde 2 hilft deshalb nicht. Ist das Modell einmal geladen, sollte die nächste Aufnahme klappen.
+
+Noch offen: Warum das Mikrofon genau nach 5 s schließt. Möglich ist die von der App eingestellte Stille-Länge von 5 s. Die
+20 s sind nur einmal gemessen, in Runde 2 scheiterte noch eine Aufnahme 34 s nach der ersten. Das Problem kann auch ohne
+Neustart auftreten, wenn Android den Erkenner beendet hat, etwa bei der leeren Aufnahme vom 29.12.2026, 20:34:48.

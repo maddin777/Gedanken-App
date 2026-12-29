@@ -104,8 +104,13 @@ Fehlersuche am Gerät: `adb logcat -s Gedanken` mitlaufen lassen (Abläufe ohne 
 - 29.12.2026: Kachel statt Startbildschirm-Widget. Sie ist aus jeder App mit einem Wisch erreichbar.
 
 ## Sackgassen
+- 29.12.2026: Länger auf "Mikrofon bereit" warten hilft nach einem Neustart nicht. Die Meldung kommt nach 0,6 s, obwohl das
+  Modell noch nicht geladen ist. Die gemessenen 13 s waren die Wartezeiten der App selbst.
 
 ## Blockiert
+- 29.12.2026, Einheit 7: Nach einem Neustart des Handys geht die erste Aufnahme verloren, auch nach einem Korrekturversuch
+  (zweimal gesehen, deshalb angehalten). Der Erkenner meldet "bereit", lädt das Sprachmodell aber noch (einmal gemessen:
+  20 s) und schließt nach 5 s das Mikrofon, Grund dafür unklar. Belege in docs/geraetetest.md, Runde 3. Der Nutzer entscheidet über den Weg.
 
 ## Archiv (Plaene abgeschlossener Vertraege)
 <!-- Ausserhalb von "## Plan", damit die Harness alte abgehakte Einheiten nicht als Haltepunkt des
