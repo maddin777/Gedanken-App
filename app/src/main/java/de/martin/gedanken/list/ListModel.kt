@@ -36,6 +36,7 @@ class ListModel(
     private val now: () -> Instant = Instant::now,
     private val zone: () -> ZoneId = ZoneId::systemDefault,
     private val onError: (Exception) -> Unit = {},
+    private val log: (String) -> Unit = {},
 ) : ViewModel() {
 
     /** Damit "Heute" nach Mitternacht zu "Gestern" wird, auch wenn die Liste offen bleibt. */
@@ -58,12 +59,15 @@ class ListModel(
     val notice: StateFlow<Notice?> = mutableNotice.asStateFlow()
     private var noticeTimer: Job? = null
 
-    fun check(thought: Thought) = write({ dao.markDone(thought.id, now()) }) { show(Notice.Done(thought)) }
+    fun check(thought: Thought) = write({ dao.markDone(thought.id, now()) }) {
+        log("Abgehakt: Eintrag ${thought.id}")
+        show(Notice.Done(thought))
+    }
 
     fun undo() {
         val done = mutableNotice.value as? Notice.Done ?: return
         show(null)
-        write({ dao.restore(done.thought.id) })
+        write({ dao.restore(done.thought.id) }) { log("Zurückgeholt: Eintrag ${done.thought.id}") }
     }
 
     fun edit(thought: Thought) {

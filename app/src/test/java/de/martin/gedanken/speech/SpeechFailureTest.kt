@@ -15,6 +15,7 @@ class SpeechFailureTest {
             SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE to SpeechFailure.MODEL_MISSING,
             SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED to SpeechFailure.MODEL_MISSING,
             SpeechRecognizer.ERROR_RECOGNIZER_BUSY to SpeechFailure.BUSY,
+            SpeechRecognizer.ERROR_SERVER_DISCONNECTED to SpeechFailure.BUSY,
             999 to SpeechFailure.OTHER,
         )
         assertEquals(expected, expected.mapValues { speechFailure(it.key) })

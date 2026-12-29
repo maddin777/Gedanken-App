@@ -83,6 +83,9 @@ class ScreenshotTest {
     }
 
     @Test
+    fun erkennerLaedt() = shot("erkenner-laedt-hell") { CaptureScreen(CaptureState.Listening(slow = true), noActions) }
+
+    @Test
     @Config(qualifiers = "+night")
     fun gespeichertBeiGesperrtemHandy() = shot("gesperrt-gespeichert-dunkel") {
         CaptureScreen(CaptureState.Saved("Ich wollte Mama anrufen"), noActions)

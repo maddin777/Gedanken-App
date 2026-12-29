@@ -22,7 +22,14 @@ import kotlinx.coroutines.launch
 
 sealed interface CaptureState {
     data object Idle : CaptureState
-    data class Listening(val text: String = "", val micReady: Boolean = false, val finishing: Boolean = false) : CaptureState
+
+    /** [slow]: Der Erkenner lädt ungewöhnlich lange, etwa nach einem Neustart des Handys. */
+    data class Listening(
+        val text: String = "",
+        val micReady: Boolean = false,
+        val finishing: Boolean = false,
+        val slow: Boolean = false,
+    ) : CaptureState
 
     /** Tippen. Jedes Problem mit der Aufnahme landet hier, damit der Gedanke trotzdem sofort aufgeschrieben werden kann. */
     data class Typing(val draft: String = "", val problem: Problem? = null) : CaptureState
@@ -88,7 +95,10 @@ class CaptureFlow(
 
     private fun listen() {
         val own = ++session
-        after(START_TIMEOUT) { conclude(Problem.RECORDING_FAILED) }
+        after(SLOW_START) {
+            (state.value as? CaptureState.Listening)?.let { mutableState.value = it.copy(slow = true) }
+            after(START_TIMEOUT - SLOW_START) { conclude(Problem.RECORDING_FAILED) }
+        }
         // Nachzügler einer alten Aufnahme dürfen nicht in der neuen landen.
         speech.start { event -> if (session == own) onSpeech(event) }
     }
@@ -170,7 +180,8 @@ class CaptureFlow(
         val current = state.value as? CaptureState.Listening ?: return
         when (event) {
             SpeechEvent.Ready -> {
-                mutableState.value = current.copy(micReady = true)
+                log("Mikrofon bereit nach ${java.time.Duration.between(startedAt, now()).toMillis()} ms")
+                mutableState.value = current.copy(micReady = true, slow = false)
                 if (!current.finishing) after(FIRST_WORD_TIMEOUT) { stopListening("kein Wort gehört") }
             }
             is SpeechEvent.Partial -> {
@@ -186,6 +197,8 @@ class CaptureFlow(
             SpeechEvent.Finished -> conclude(Problem.NOTHING_HEARD)
             is SpeechEvent.Failed -> if (mayRetry(event.failure, current)) {
                 busyRetries++
+                log("Erkenner noch belegt, Versuch $busyRetries")
+                mutableState.value = current.copy(micReady = false)
                 after(BUSY_PAUSE) { listen() }
             } else conclude(
                 when (event.failure) {
@@ -201,10 +214,10 @@ class CaptureFlow(
 
     /**
      * Der Erkenner braucht einen Moment, bis er nach einer abgebrochenen Aufnahme wieder frei ist (Gerätetest,
-     * 29.12.2026). Solange das Mikrofon noch nicht offen war, ist nichts verloren, also gleich noch einmal.
+     * 29.12.2026). Solange noch nichts erkannt ist, gleich noch einmal.
      */
     private fun mayRetry(failure: SpeechFailure, current: CaptureState.Listening) =
-        failure == SpeechFailure.BUSY && busyRetries < BUSY_RETRIES && !current.micReady && !current.finishing
+        failure == SpeechFailure.BUSY && busyRetries < BUSY_RETRIES && transcript.text.isBlank() && !current.finishing
 
     /** Einziger Ausgang einer Aufnahme: Text speichern, und nur ohne Text das Problem zeigen. */
     private fun conclude(problem: Problem?) {
@@ -257,8 +270,12 @@ class CaptureFlow(
     }
 
     companion object {
-        /** So lange darf das Mikrofon zum Öffnen brauchen. In der Sprachprobe waren es höchstens 0,25 s. */
-        val START_TIMEOUT = 5.seconds
+        /**
+         * So lange darf der Start dauern. Normal sind 0,25 s, nach einem Neustart des Handys lädt das Sprachmodell aber
+         * gut 13 s. Wer vorher abbricht, lässt es wieder von vorn anfangen.
+         */
+        val START_TIMEOUT = 40.seconds
+        val SLOW_START = 2.seconds
         val FIRST_WORD_TIMEOUT = 10.seconds
 
         /** Etwas mehr als die 5 s des Erkenners, damit er normalerweise selbst abschließt. */

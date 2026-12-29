@@ -53,5 +53,10 @@ open class GedankenApp : Application() {
         log = { Log.i("Gedanken", it) },
     )
 
-    fun listModel() = ListModel(thoughts(), scope, onError = { Log.e("Gedanken", "Ändern gescheitert", it) })
+    fun listModel() = ListModel(
+        thoughts(),
+        scope,
+        onError = { Log.e("Gedanken", "Ändern gescheitert", it) },
+        log = { Log.i("Gedanken", it) },
+    )
 }

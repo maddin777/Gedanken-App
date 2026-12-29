@@ -121,6 +121,7 @@ fun speechFailure(code: Int): SpeechFailure = when (code) {
     SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> SpeechFailure.NOTHING_HEARD
     SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> SpeechFailure.MIC_DENIED
     SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED, SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE -> SpeechFailure.MODEL_MISSING
-    SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> SpeechFailure.BUSY
+    // Beides kam am Pixel vor, wenn eine Aufnahme eine andere ablöst (docs/geraetetest.md).
+    SpeechRecognizer.ERROR_RECOGNIZER_BUSY, SpeechRecognizer.ERROR_SERVER_DISCONNECTED -> SpeechFailure.BUSY
     else -> SpeechFailure.OTHER
 }

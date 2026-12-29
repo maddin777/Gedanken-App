@@ -15,6 +15,7 @@ import de.martin.gedanken.speech.SpeechEvent.Segment
 import de.martin.gedanken.speech.SpeechFailure
 import java.time.Instant
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -167,6 +168,36 @@ class CaptureFlowTest {
         speech.emit(Finished)
         settle(flow)
         assertEquals(listOf("Unterlagen und Schlüssel."), texts())
+    }
+
+    /** Am Pixel gemessen: Nach einem Neustart lädt der Erkenner 13 s, vorher gab die App nach 5 s auf. */
+    @Test
+    fun `lädt der Erkenner nach einem Neustart lange, wartet die App und sagt es`() = runTest {
+        val flow = flow()
+        flow.start()
+        advanceTimeBy(CaptureFlow.SLOW_START + 1.milliseconds)
+        assertEquals(Listening(slow = true), flow.state.value)
+        advanceTimeBy(18.seconds)
+        assertEquals("nicht neu gestartet", 1, speech.starts)
+        assertTrue(speech.active)
+
+        speech.emit(Ready)
+        assertEquals(Listening(micReady = true), flow.state.value)
+        speech.emit(Partial("Nach dem Neustart"))
+        speech.emit(Finished)
+        assertEquals(Saved("Nach dem Neustart"), settle(flow))
+    }
+
+    @Test
+    fun `bricht der Dienst direkt nach dem Öffnen des Mikrofons ab, geht es trotzdem weiter`() = runTest {
+        val flow = flow()
+        flow.start()
+        speech.emit(Ready)
+        speech.emit(Failed(SpeechFailure.BUSY))
+        assertEquals(Listening(), settle(flow))
+        advanceTimeBy(CaptureFlow.BUSY_PAUSE + 1.milliseconds)
+        assertEquals(2, speech.starts)
+        flow.leave()
     }
 
     /** So am Pixel gesehen, als die Kachel eine laufende Aufnahme der App ablöste. */

@@ -61,13 +61,17 @@ private fun ColumnScope.Listening(state: CaptureState.Listening, actions: Captur
         when {
             state.finishing -> R.string.capture_finishing
             state.micReady -> R.string.capture_listening
+            state.slow -> R.string.capture_loading
             else -> R.string.capture_starting
         },
     )
     Body(state.text)
-    BigButton(R.string.capture_finish, enabled = !state.finishing, onClick = actions.onFinish)
+    BigButton(R.string.capture_finish, enabled = !state.finishing && state.hearing, onClick = actions.onFinish)
     SmallButton(R.string.capture_type, actions.onType)
 }
+
+/** Vorher gäbe es nichts zu beenden, und ein Tipp auf "Fertig" bräche das Laden ab. */
+private val CaptureState.Listening.hearing get() = micReady || text.isNotEmpty()
 
 @Composable
 private fun ColumnScope.Typing(state: CaptureState.Typing, actions: CaptureActions) {
