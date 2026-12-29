@@ -124,3 +124,7 @@ von vorher sind noch da, dazu genau die drei neuen.
 | Kachel im Flugmodus, ohne weiteren Tipp | bestanden | "Test 15, Flugmodus", Aufnahme ab 00:26:31, vollständig. Dass Flugmodus und Kachel benutzt wurden, sagt der Nutzer. |
 | Sprechen, sofort "Tippen", speichern | bestanden | "Test 16, tippen" um 00:27:05, auch das letzte Wort ist da, kein doppelter Eintrag. |
 | Neustart, sprechen, Bildschirm sofort aus | bestanden | Neustart 00:27:26, Aufnahme ab 00:28:06. Der Erkenner war nach 46 s auf dem Stand, um 00:28:53 meldet das Protokoll "Text ergänzt": Aus dem vorläufigen Eintrag wurde "Test 17, Neustart". |
+
+Für Test 15 und 16 fehlt das Ablaufprotokoll (Datei leer, danach Neustart). Belegt sind Text und Zeit durch die Datenbank,
+die Bedienung (Flugmodus, Kachel, kein weiterer Tipp, "Tippen") sagt nur der Nutzer. Mit Protokoll belegt ist derselbe Weg in
+Runde 4 am Stand davor.
