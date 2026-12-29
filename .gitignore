@@ -5,3 +5,14 @@
 .harness/trace.old.jsonl
 .harness/check.log
 .claude/settings.json.bak-harness
+
+# Android/Gradle
+.gradle/
+.kotlin/
+build/
+local.properties
+*.apk
+.idea/
+*.iml
+*.jks
+*.keystore

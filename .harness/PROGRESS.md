@@ -5,15 +5,15 @@
 
 ## Aktuell
 29.12.2026: Plan vom Nutzer freigegeben ("Passt, installieren"), Harness und git eingerichtet, noch kein Commit und kein App-Code.
-Vertrag ist seit 29.12.2026 `aktiv`. Angehalten auf Wunsch des Nutzers, Einheit 1 ist nicht begonnen.
-Nächster Schritt, sobald der Nutzer das Startzeichen gibt: den Harness-Stand committen, dann Einheit 1.
-Bis `check.ps1` in Einheit 1 entsteht, meldet das Stop-Gate einen roten Check. Das ist erwartet.
+Vertrag ist seit 29.12.2026 `aktiv`. Einheit 1 ist fertig: Das Projekt baut, `check.ps1` ist grün. Die App zeigt bisher
+nur ihren Namen und lief noch auf keinem Handy.
+Angehalten vor Einheit 2 (Sprachprobe). Sie braucht das Startzeichen des Nutzers und sein Pixel 7 Pro.
 
 ## Plan
 <!-- Einheiten in Reihenfolge, jede klein und pruefbar: "- [ ] 1. Was | Beleg: welcher Test/Check".
      Wird mit dem Vertrag entworfen und vom Nutzer freigegeben. Abhaken mit [x] (+ Commit).
      Schritte aendern/ergaenzen/streichen: unter "Entscheidungen" begruenden und dem Nutzer berichten. -->
-- [ ] 1. Projektgerüst (Gradle-Wrapper, `:app` mit Compose, .gitignore) und check.ps1 mit Tests, Lint und Debug-Build | Beleg: check.ps1 Exit 0, ManifestPermissionTest (kein INTERNET), Gegenprobe: absichtlich kaputter Test macht check.ps1 rot
+- [x] 1. Projektgerüst (Gradle-Wrapper, `:app` mit Compose, .gitignore) und check.ps1 mit Tests, Lint und Debug-Build | Beleg: check.ps1 Exit 0, ManifestPermissionTest (kein INTERNET), Gegenprobe: absichtlich kaputter Test macht check.ps1 rot
 - [ ] 2. ⏸ Sprachprobe am Handy: vorläufiger Probe-Bildschirm, deutsches Sprachmodell vorher laden, dann spricht der Nutzer 10 feste Sätze im Flugmodus, 3 davon mit 3 s Pause | Beleg: docs/sprachprobe.md vollständig (Soll/Ist je Satz, Urteil bestanden oder durchgefallen); wird bei beiden Urteilen abgehakt, Maßstab siehe CONTRACT.md
 - [ ] 3. Datenhaltung: Tabelle `thought`, speichern, ändern, abhaken, zurückholen, nach Datum gruppieren | Beleg: ThoughtDaoTest, DateGroupingTest (Mitternacht, Zeitumstellung, leere Liste)
 - [ ] 4. Aufnahme-Ablauf mit Schnittstelle und Attrappe, Probe-Bildschirm entfernen: live mitlesen, automatisch speichern, Tippen als Ausweg | Beleg: CaptureFlowTest (Erfolg, Abbruch nach Teiltext speichert, nichts verstanden, Mikrofon verweigert, Sprachmodell fehlt, App verlassen)
@@ -23,8 +23,17 @@ Bis `check.ps1` in Einheit 1 entsteht, meldet das Stop-Gate einen roten Check. D
 - [ ] 8. README (Bedienung, Installation), Gesamt-Check, `/harness-abschluss` mit Prüfer und `harness-stille-fehler` für Aufnahme und Datenbank | Beleg: check.ps1 Exit 0, Prüfer-Urteil BESTANDEN
 
 ## Erledigt
+- 29.12.2026, Einheit 1: Projektgerüst und `check.ps1` (testDebugUnitTest, lintDebug, assembleDebug). Belege:
+  check.ps1 Exit 0, auch mit falsch vorbelegtem JAVA_HOME und ANDROID_HOME. ManifestPermissionTest prüft Debug- und
+  Release-Manifest. Gegenproben: kaputter Test macht check.ps1 rot (Exit 1), INTERNET im Manifest ebenso (beide
+  Manifest-Tests rot). Beides zurückgenommen. Kalt dauert der Lauf knapp 3 Minuten, danach etwa 10 Sekunden.
 
 ## Entscheidungen
+- 29.12.2026: Room, KSP und Robolectric kommen erst mit der Einheit dazu, die sie braucht, nicht schon ins Gerüst.
+- 29.12.2026: Lint-Warnungen zu neueren Versionen (AGP, Compose BOM) bleiben stehen. Die Versionen sind laut Vertrag
+  gewählt. Nur Lint-Fehler machen den Check rot, fest eingetippte Texte zählen als Fehler.
+- 29.12.2026: `allowBackup=false`, also kein Google-Backup. Offen für den Nutzer: Bei einem Handywechsel kämen die
+  Gedanken damit voraussichtlich nicht mit. Lint empfiehlt dafür `dataExtractionRules`, das ist noch nicht angelegt.
 - 29.12.2026: Fragen 1 und 3 nach Vorschlag: sortiert wird nach Aufnahmedatum, die Aufnahme startet auch bei gesperrtem
   Handy, ohne die Liste zu zeigen. Der Nutzer hat nichts anderes gewünscht.
 - 29.12.2026: Zielgerät ist das Pixel 7 Pro des Nutzers, daher minSdk 33 und Spracherkennung auf dem Gerät.
