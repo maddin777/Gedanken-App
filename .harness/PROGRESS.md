@@ -4,17 +4,17 @@
 > Nach jeder fertigen Einheit aktualisieren. Eine frische Sitzung muss allein hieraus weitermachen koennen.
 
 ## Aktuell
-29.12.2026: Plan vom Nutzer freigegeben ("Passt, installieren"), Harness und git eingerichtet, noch kein Commit und kein App-Code.
-Vertrag ist seit 29.12.2026 `aktiv`. Einheit 1 ist fertig: Das Projekt baut, `check.ps1` ist grün. Die App zeigt bisher
-nur ihren Namen und lief noch auf keinem Handy.
-Angehalten vor Einheit 2 (Sprachprobe). Sie braucht das Startzeichen des Nutzers und sein Pixel 7 Pro.
+Vertrag ist seit 29.12.2026 `aktiv`. Einheiten 1 und 2 sind fertig. Die Sprachprobe ist bestanden (`docs/sprachprobe.md`),
+die Spracherkennung auf dem Gerät bleibt also die Technik.
+Angehalten am Haltepunkt nach Einheit 2. Einheit 3 (Datenhaltung) braucht das Startzeichen des Nutzers.
+Auf dem Pixel ist noch die Probe-App installiert, das Paket `probe` fliegt in Einheit 4 raus.
 
 ## Plan
 <!-- Einheiten in Reihenfolge, jede klein und pruefbar: "- [ ] 1. Was | Beleg: welcher Test/Check".
      Wird mit dem Vertrag entworfen und vom Nutzer freigegeben. Abhaken mit [x] (+ Commit).
      Schritte aendern/ergaenzen/streichen: unter "Entscheidungen" begruenden und dem Nutzer berichten. -->
 - [x] 1. Projektgerüst (Gradle-Wrapper, `:app` mit Compose, .gitignore) und check.ps1 mit Tests, Lint und Debug-Build | Beleg: check.ps1 Exit 0, ManifestPermissionTest (kein INTERNET), Gegenprobe: absichtlich kaputter Test macht check.ps1 rot
-- [ ] 2. ⏸ Sprachprobe am Handy: vorläufiger Probe-Bildschirm, deutsches Sprachmodell vorher laden, dann spricht der Nutzer 10 feste Sätze im Flugmodus, 3 davon mit 3 s Pause | Beleg: docs/sprachprobe.md vollständig (Soll/Ist je Satz, Urteil bestanden oder durchgefallen); wird bei beiden Urteilen abgehakt, Maßstab siehe CONTRACT.md
+- [x] 2. ⏸ Sprachprobe am Handy: vorläufiger Probe-Bildschirm, deutsches Sprachmodell vorher laden, dann spricht der Nutzer 10 feste Sätze im Flugmodus, 3 davon mit 3 s Pause | Beleg: docs/sprachprobe.md vollständig (Soll/Ist je Satz, Urteil bestanden oder durchgefallen); wird bei beiden Urteilen abgehakt, Maßstab siehe CONTRACT.md
 - [ ] 3. Datenhaltung: Tabelle `thought`, speichern, ändern, abhaken, zurückholen, nach Datum gruppieren | Beleg: ThoughtDaoTest, DateGroupingTest (Mitternacht, Zeitumstellung, leere Liste)
 - [ ] 4. Aufnahme-Ablauf mit Schnittstelle und Attrappe, Probe-Bildschirm entfernen: live mitlesen, automatisch speichern, Tippen als Ausweg | Beleg: CaptureFlowTest (Erfolg, Abbruch nach Teiltext speichert, nichts verstanden, Mikrofon verweigert, Sprachmodell fehlt, App verlassen)
 - [ ] 5. Liste: Gruppen Heute/Gestern/Datum, Abhaken blendet aus, Rückgängig, Text bearbeiten, großer Aufnahmeknopf, Hell und Dunkel | Beleg: ListScreenTest, ScreenshotTest (Bilder in docs/screenshots)
@@ -27,8 +27,15 @@ Angehalten vor Einheit 2 (Sprachprobe). Sie braucht das Startzeichen des Nutzers
   check.ps1 Exit 0, auch mit falsch vorbelegtem JAVA_HOME und ANDROID_HOME. ManifestPermissionTest prüft Debug- und
   Release-Manifest. Gegenproben: kaputter Test macht check.ps1 rot (Exit 1), INTERNET im Manifest ebenso (beide
   Manifest-Tests rot). Beides zurückgenommen. Kalt dauert der Lauf knapp 3 Minuten, danach etwa 10 Sekunden.
+- 29.12.2026, Einheit 2: Sprachprobe am Pixel 7 Pro im Flugmodus, Urteil bestanden: 10 von 10 Sätzen sinngemäß richtig,
+  kein Pausen-Satz verliert Text, Mikrofon nach 189 bis 241 ms bereit. Belege: `docs/sprachprobe.md`,
+  `docs/sprachprobe-rohdaten.tsv`, check.ps1 Exit 0 (9 Tests), Gegenprobe ohne `<queries>` rot.
 
 ## Entscheidungen
+- 29.12.2026: Das Manifest braucht `<queries>` für `android.speech.RecognitionService`. Ohne ihn findet Android 17 den
+  Erkenner nicht, die Probe-App stürzte deshalb ab. Der Eintrag bleibt, ein Test sichert ihn ab.
+- 29.12.2026: Für Einheit 4 am Gerät prüfen: Beendet der Erkenner nach 5 s Stille von selbst? In der Probe endete jede
+  Aufnahme mit "Fertig". Außerdem die Teile nach langen Pausen sauber zusammensetzen (Leerzeichen, Großschreibung).
 - 29.12.2026: Room, KSP und Robolectric kommen erst mit der Einheit dazu, die sie braucht, nicht schon ins Gerüst.
 - 29.12.2026: Lint-Warnungen zu neueren Versionen (AGP, Compose BOM) bleiben stehen. Die Versionen sind laut Vertrag
   gewählt. Nur Lint-Fehler machen den Check rot, fest eingetippte Texte zählen als Fehler.
