@@ -1,4 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Gedanken</string>
+
+    <string name="capture_starting">Mikrofon startet …</string>
+    <string name="capture_listening">Ich höre zu …</string>
+    <string name="capture_finishing">Moment …</string>
+    <string name="capture_saved">Gespeichert</string>
+    <string name="capture_finish">Fertig</string>
+    <string name="capture_new">Neuer Gedanke</string>
+    <string name="capture_type">Tippen</string>
+    <string name="capture_type_hint">Gedanke aufschreiben</string>
+    <string name="capture_save">Speichern</string>
+    <string name="capture_speak">Sprechen</string>
+    <string name="capture_allow_mic">Mikrofon erlauben</string>
+    <string name="capture_load_model">Sprachmodell laden</string>
+
+    <string name="problem_nothing_heard">Ich habe nichts verstanden.</string>
+    <string name="problem_mic_denied">Ohne Mikrofon geht nur Tippen.</string>
+    <string name="problem_model_missing">Das deutsche Sprachmodell fehlt noch.</string>
+    <string name="problem_model_loading">Android lädt das Sprachmodell. Tippen geht schon.</string>
+    <string name="problem_model_ready">Das Sprachmodell ist da.</string>
+    <string name="problem_model_failed">Das Sprachmodell ließ sich nicht laden. Ist das Handy online?</string>
+    <string name="problem_no_recognizer">Dieses Handy hat keine Spracherkennung auf dem Gerät.</string>
+    <string name="problem_recording_failed">Die Aufnahme hat nicht geklappt.</string>
+    <string name="problem_save_failed">Speichern hat nicht geklappt. Bitte nochmal versuchen.</string>
 </resources>

@@ -4,9 +4,11 @@
 > Nach jeder fertigen Einheit aktualisieren. Eine frische Sitzung muss allein hieraus weitermachen koennen.
 
 ## Aktuell
-Vertrag ist seit 29.12.2026 `aktiv`. Einheiten 1 bis 3 sind fertig. Die Datenhaltung steht im Paket `data`, die App benutzt
-sie noch nicht. Als Nächstes Einheit 4 (Aufnahme-Ablauf), sobald der Nutzer das Startzeichen gibt.
-Auf dem Pixel ist noch die Probe-App installiert, das Paket `probe` fliegt in Einheit 4 raus.
+Vertrag ist seit 29.12.2026 `aktiv`. Einheiten 1 bis 4 sind fertig. Die App nimmt auf, speichert selbst und ist auf dem
+Pixel installiert. Als Nächstes Einheit 5 (Liste), sobald der Nutzer das Startzeichen gibt.
+In der Datenbank auf dem Handy stehen schon echte Einträge des Nutzers: nur mit `adb install -r` aktualisieren, nie
+deinstallieren oder App-Daten löschen.
+Fehlersuche am Gerät: `adb logcat -s Gedanken` mitlaufen lassen (Abläufe ohne Text), der Speicher reicht nur 1,5 Minuten.
 
 ## Plan
 <!-- Einheiten in Reihenfolge, jede klein und pruefbar: "- [ ] 1. Was | Beleg: welcher Test/Check".
@@ -15,7 +17,7 @@ Auf dem Pixel ist noch die Probe-App installiert, das Paket `probe` fliegt in Ei
 - [x] 1. Projektgerüst (Gradle-Wrapper, `:app` mit Compose, .gitignore) und check.ps1 mit Tests, Lint und Debug-Build | Beleg: check.ps1 Exit 0, ManifestPermissionTest (kein INTERNET), Gegenprobe: absichtlich kaputter Test macht check.ps1 rot
 - [x] 2. ⏸ Sprachprobe am Handy: vorläufiger Probe-Bildschirm, deutsches Sprachmodell vorher laden, dann spricht der Nutzer 10 feste Sätze im Flugmodus, 3 davon mit 3 s Pause | Beleg: docs/sprachprobe.md vollständig (Soll/Ist je Satz, Urteil bestanden oder durchgefallen); wird bei beiden Urteilen abgehakt, Maßstab siehe CONTRACT.md
 - [x] 3. Datenhaltung: Tabelle `thought`, speichern, ändern, abhaken, zurückholen, nach Datum gruppieren | Beleg: ThoughtDaoTest, DateGroupingTest (Mitternacht, Zeitumstellung, leere Liste)
-- [ ] 4. Aufnahme-Ablauf mit Schnittstelle und Attrappe, Probe-Bildschirm entfernen: live mitlesen, automatisch speichern, Tippen als Ausweg | Beleg: CaptureFlowTest (Erfolg, Abbruch nach Teiltext speichert, nichts verstanden, Mikrofon verweigert, Sprachmodell fehlt, App verlassen)
+- [x] 4. Aufnahme-Ablauf mit Schnittstelle und Attrappe, Probe-Bildschirm entfernen: live mitlesen, automatisch speichern, Tippen als Ausweg | Beleg: CaptureFlowTest (Erfolg, Abbruch nach Teiltext speichert, nichts verstanden, Mikrofon verweigert, Sprachmodell fehlt, App verlassen)
 - [ ] 5. Liste: Gruppen Heute/Gestern/Datum, Abhaken blendet aus, Rückgängig, Text bearbeiten, großer Aufnahmeknopf, Hell und Dunkel | Beleg: ListScreenTest, ScreenshotTest (Bilder in docs/screenshots)
 - [ ] 6. Schnellstart: Kachel in den Schnelleinstellungen öffnet die Aufnahme und hört sofort zu; bei gesperrtem Handy ohne Liste | Beleg: CaptureLaunchTest (Start per Kachel-Intent beginnt Aufnahme, gesperrt zeigt keine Einträge)
 - [ ] 7. ⏸ Durchlauf am Gerät mit Screenshots: Kachel, Sperrbildschirm, Flugmodus, Abhaken, Neustart des Handys, große Schrift | Beleg: docs/geraetetest.md mit Ergebnis je Punkt, danach check.ps1 Exit 0
@@ -33,8 +35,23 @@ Auf dem Pixel ist noch die Probe-App installiert, das Paket `probe` fliegt in Ei
   Datenbankdatei), DateGroupingTest (6, mit Mitternacht, Jahreswechsel, beiden Zeitumstellungen, leerer Liste), check.ps1
   Exit 0 mit 21 Tests. Gegenproben: falsche Sortierung, 24-Stunden-Rechnung, fehlender Erledigt-Filter und Ändern
   aller Zeilen machen je genau den passenden Test rot.
+- 29.12.2026, Einheit 4: Aufnahme-Ablauf (`speech`, `capture`), Probe entfernt. Belege: CaptureFlowTest (18), check.ps1
+  Exit 0 mit 34 Tests, Gegenprobe mit vier eingebauten Fehlern, jeder macht seinen Test rot. Am Pixel, laut Protokoll:
+  "Fertig" speichert (20:36), Stille beendet und speichert (21:17:32), Verlassen mitten im Satz speichert (21:17:50).
 
 ## Entscheidungen
+- 29.12.2026: Der Erkenner auf dem Pixel hört trotz eingestellter 5 s Stille nicht von selbst auf. Die Stille-Uhr der App
+  beendet die Aufnahme, sie ist also nötig und keine reine Absicherung.
+- 29.12.2026: Offen für den Nutzer: Die Vibration beim Speichern bleibt auf seinem Handy aus, weil dort das haptische
+  Feedback bei Berührung abgeschaltet ist. Die App hält sich an die Einstellung.
+- 29.12.2026: Offen: Um 20:35:42 meldete der Erkenner nach 3 s Aufnahme "nichts verstanden". Unklar, ob gesprochen wurde.
+  In Einheit 7 darauf achten, ob kurze Sätze verloren gehen.
+- 29.12.2026: Die App überwacht die Stille zusätzlich selbst (6 s ohne neuen Text, 10 s ohne erstes Wort), weil Erkenner
+  die eingestellte Pausenlänge ignorieren dürfen.
+- 29.12.2026: Die Aufnahme startet beim Öffnen über das App-Symbol, nicht beim Entsperren oder Zurückwechseln. Sonst
+  ginge das Mikrofon an, ohne dass der Nutzer es will.
+- 29.12.2026: Beim Verlassen der App wird auch ein halb getippter Text gespeichert. Es zählt der Beginn der Aufnahme als
+  Datum, bei Getipptem der Moment des Speicherns.
 - 29.12.2026: Kein `fallbackToDestructiveMigration`. Fehlt später eine Migration, scheitert die App laut, statt alle
   Gedanken still zu löschen. Das Datenbankschema liegt dafür in `app/schemas`.
 - 29.12.2026: Gruppiert wird nach dem Kalendertag in der aktuellen Zeitzone des Handys. Auf Reisen kann ein Eintrag
