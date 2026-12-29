@@ -4,6 +4,7 @@ import android.app.Application
 import android.util.Log
 import de.martin.gedanken.capture.CaptureFlow
 import de.martin.gedanken.data.ThoughtDatabase
+import de.martin.gedanken.list.ListModel
 import de.martin.gedanken.speech.AndroidSpeechInput
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -33,4 +34,6 @@ class GedankenApp : Application() {
         scope = scope,
         log = { Log.i("Gedanken", it) },
     )
+
+    fun listModel() = ListModel(database.thoughts(), scope, onError = { Log.e("Gedanken", "Ändern gescheitert", it) })
 }

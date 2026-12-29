@@ -43,6 +43,15 @@ room {
     schemaDirectory("$projectDir/schemas")
 }
 
+// ScreenshotTest vergleicht mit den Bildern in docs/screenshots. Neu aufnehmen: gradlew testDebugUnitTest -PneueBilder
+val screenshots = rootProject.layout.projectDirectory.dir("docs/screenshots")
+tasks.withType<Test>().configureEach {
+    maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 3)
+    inputs.dir(screenshots).withPropertyName("screenshots").optional()
+    systemProperty("screenshots", screenshots.asFile.absolutePath)
+    systemProperty("neueBilder", providers.gradleProperty("neueBilder").isPresent)
+}
+
 // ManifestPermissionTest prüft das zusammengeführte Manifest, also auch das, was Bibliotheken beisteuern.
 // Jeder Testlauf bekommt die Manifeste aller Varianten.
 androidComponents {
@@ -63,6 +72,7 @@ dependencies {
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.room.runtime)
     implementation(libs.room.ktx)
@@ -72,4 +82,7 @@ dependencies {
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
 }

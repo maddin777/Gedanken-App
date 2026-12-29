@@ -5,15 +5,14 @@ import de.martin.gedanken.capture.CaptureState.Listening
 import de.martin.gedanken.capture.CaptureState.Saved
 import de.martin.gedanken.capture.CaptureState.Typing
 import de.martin.gedanken.data.Thought
+import de.martin.gedanken.speech.FakeSpeech
 import de.martin.gedanken.speech.ModelLoad
-import de.martin.gedanken.speech.SpeechEvent
 import de.martin.gedanken.speech.SpeechEvent.Failed
 import de.martin.gedanken.speech.SpeechEvent.Finished
 import de.martin.gedanken.speech.SpeechEvent.Partial
 import de.martin.gedanken.speech.SpeechEvent.Ready
 import de.martin.gedanken.speech.SpeechEvent.Segment
 import de.martin.gedanken.speech.SpeechFailure
-import de.martin.gedanken.speech.SpeechInput
 import java.time.Instant
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -28,33 +27,6 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class CaptureFlowTest {
-
-    /** Attrappe: Der Test spielt den Erkenner. */
-    private class FakeSpeech : SpeechInput {
-        var starts = 0
-        var stops = 0
-        var active = false
-        lateinit var emit: (SpeechEvent) -> Unit
-        lateinit var modelResult: (ModelLoad) -> Unit
-
-        override fun start(onEvent: (SpeechEvent) -> Unit) {
-            starts++
-            active = true
-            emit = onEvent
-        }
-
-        override fun stop() {
-            stops++
-        }
-
-        override fun cancel() {
-            active = false
-        }
-
-        override fun loadModel(onResult: (ModelLoad) -> Unit) {
-            modelResult = onResult
-        }
-    }
 
     private val speech = FakeSpeech()
     private val saved = mutableListOf<Thought>()
@@ -311,6 +283,39 @@ class CaptureFlowTest {
 
         assertEquals(Listening(micReady = true), settle(flow))
         flow.leave()
+    }
+
+    @Test
+    fun `Zurück schließt ein leeres Tippfeld und sichert ein gefülltes`() = runTest {
+        val flow = flow()
+        flow.type()
+        flow.close()
+        assertEquals(Idle, settle(flow))
+
+        flow.type()
+        flow.changeDraft("Zurück gedrückt")
+        flow.close()
+        settle(flow)
+        assertEquals(listOf("Zurück gedrückt"), texts())
+    }
+
+    @Test
+    fun `Zurück während der Aufnahme sichert den Teiltext und führt sonst still zur Liste`() = runTest {
+        val flow = flow()
+        flow.start()
+        speech.emit(Ready)
+        flow.close()
+        assertEquals(Idle, settle(flow))
+        assertFalse(speech.active)
+        assertTrue(saved.isEmpty())
+
+        flow.start()
+        speech.emit(Ready)
+        speech.emit(Partial("Teiltext"))
+        flow.close()
+        assertEquals(Saved("Teiltext"), settle(flow))
+        assertEquals(listOf("Teiltext"), texts())
+        assertFalse(speech.active)
     }
 
     // --- Tippen und Speichern ---

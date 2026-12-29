@@ -5,7 +5,6 @@
     <string name="capture_starting">Mikrofon startet …</string>
     <string name="capture_listening">Ich höre zu …</string>
     <string name="capture_finishing">Moment …</string>
-    <string name="capture_saved">Gespeichert</string>
     <string name="capture_finish">Fertig</string>
     <string name="capture_new">Neuer Gedanke</string>
     <string name="capture_type">Tippen</string>
@@ -14,6 +13,16 @@
     <string name="capture_speak">Sprechen</string>
     <string name="capture_allow_mic">Mikrofon erlauben</string>
     <string name="capture_load_model">Sprachmodell laden</string>
+
+    <string name="list_today">Heute</string>
+    <string name="list_yesterday">Gestern</string>
+    <string name="list_empty">Nichts offen.</string>
+    <string name="list_check">%1$s abhaken</string>
+    <string name="list_edit">Text ändern</string>
+    <string name="list_cancel">Abbrechen</string>
+    <string name="list_done">Erledigt</string>
+    <string name="list_undo">Rückgängig</string>
+    <string name="list_failed">Das hat nicht geklappt. Es wurde nichts geändert.</string>
 
     <string name="problem_nothing_heard">Ich habe nichts verstanden.</string>
     <string name="problem_mic_denied">Ohne Mikrofon geht nur Tippen.</string>

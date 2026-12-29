@@ -1,0 +1,31 @@
+package de.martin.gedanken.data
+
+import java.time.Instant
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
+
+/** Attrappe im Arbeitsspeicher. Die echten Abfragen prüft ThoughtDaoTest. */
+class FakeThoughtDao(vararg start: Thought) : ThoughtDao {
+    val all = MutableStateFlow(start.toList())
+    var error: Exception? = null
+
+    override suspend fun insert(thought: Thought): Long {
+        error?.let { throw it }
+        val id = (all.value.maxOfOrNull { it.id } ?: 0) + 1
+        all.value += thought.copy(id = id)
+        return id
+    }
+
+    override suspend fun updateText(id: Long, text: String) = change(id) { it.copy(text = text) }
+    override suspend fun markDone(id: Long, doneAt: Instant) = change(id) { it.copy(doneAt = doneAt) }
+    override suspend fun restore(id: Long) = change(id) { it.copy(doneAt = null) }
+    override fun observeOpen(): Flow<List<Thought>> = all.map { list -> list.filter { it.doneAt == null } }
+
+    private fun change(id: Long, edit: (Thought) -> Thought): Int {
+        error?.let { throw it }
+        val hits = all.value.count { it.id == id }
+        all.value = all.value.map { if (it.id == id) edit(it) else it }
+        return hits
+    }
+}

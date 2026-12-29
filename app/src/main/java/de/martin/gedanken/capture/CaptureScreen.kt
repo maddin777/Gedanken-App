@@ -1,34 +1,27 @@
 package de.martin.gedanken.capture
 
-import android.view.HapticFeedbackConstants
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import de.martin.gedanken.R
+import de.martin.gedanken.ui.BigButton
+import de.martin.gedanken.ui.DraftField
+import de.martin.gedanken.ui.SmallButton
 
 class CaptureActions(
     val onStart: () -> Unit,
@@ -41,22 +34,15 @@ class CaptureActions(
 
 @Composable
 fun CaptureScreen(state: CaptureState, actions: CaptureActions) {
-    Surface(Modifier.fillMaxSize()) {
-        Column(
-            Modifier.safeDrawingPadding().padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            when (state) {
-                CaptureState.Idle -> {
-                    Body("")
-                    BigButton(R.string.capture_new, onClick = actions.onStart)
-                    SmallButton(R.string.capture_type, actions.onType)
-                }
-                is CaptureState.Listening -> Listening(state, actions)
-                is CaptureState.Typing -> Typing(state, actions)
-                is CaptureState.Saving -> Body(state.text)
-                is CaptureState.Saved -> Saved(state, actions)
-            }
+    Column(
+        Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        when (state) {
+            is CaptureState.Listening -> Listening(state, actions)
+            is CaptureState.Typing -> Typing(state, actions)
+            is CaptureState.Saving -> Body(state.text)
+            CaptureState.Idle, is CaptureState.Saved -> Unit // Dann ist die Liste zu sehen.
         }
     }
 }
@@ -78,36 +64,15 @@ private fun ColumnScope.Listening(state: CaptureState.Listening, actions: Captur
 
 @Composable
 private fun ColumnScope.Typing(state: CaptureState.Typing, actions: CaptureActions) {
-    val focus = remember { FocusRequester() }
-    if (state.problem == null) {
-        // Nur wer selbst auf "Tippen" geht, bekommt gleich die Tastatur.
-        LaunchedEffect(Unit) { focus.requestFocus() }
-    } else {
-        Title(state.problem.message)
-    }
-    OutlinedTextField(
-        value = state.draft,
-        onValueChange = actions.onDraftChange,
-        placeholder = { Text(stringResource(R.string.capture_type_hint)) },
-        textStyle = MaterialTheme.typography.titleLarge,
-        modifier = Modifier.fillMaxWidth().weight(1f).focusRequester(focus),
-    )
+    if (state.problem != null) Title(state.problem.message)
+    // Nur wer selbst auf "Tippen" geht, bekommt gleich die Tastatur.
+    DraftField(state.draft, actions.onDraftChange, focused = state.problem == null, Modifier.fillMaxWidth().weight(1f))
     BigButton(R.string.capture_save, enabled = state.draft.isNotBlank(), onClick = actions.onSaveDraft)
     when (state.problem) {
         Problem.MODEL_MISSING, Problem.MODEL_FAILED -> SmallButton(R.string.capture_load_model, actions.onLoadModel)
         Problem.MIC_DENIED -> SmallButton(R.string.capture_allow_mic, actions.onStart)
         else -> SmallButton(R.string.capture_speak, actions.onStart)
     }
-}
-
-@Composable
-private fun ColumnScope.Saved(state: CaptureState.Saved, actions: CaptureActions) {
-    val view = LocalView.current
-    LaunchedEffect(state) { view.performHapticFeedback(HapticFeedbackConstants.CONFIRM) }
-    Title(R.string.capture_saved)
-    Body(state.text)
-    BigButton(R.string.capture_new, onClick = actions.onStart)
-    SmallButton(R.string.capture_type, actions.onType)
 }
 
 private val Problem.message: Int
@@ -133,20 +98,6 @@ private fun ColumnScope.Body(text: String) = Text(
     style = MaterialTheme.typography.headlineMedium,
     modifier = Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
 )
-
-@Composable
-private fun BigButton(@StringRes label: Int, enabled: Boolean = true, onClick: () -> Unit) {
-    Button(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp)) {
-        Text(stringResource(label), style = MaterialTheme.typography.titleLarge)
-    }
-}
-
-@Composable
-private fun SmallButton(@StringRes label: Int, onClick: () -> Unit) {
-    OutlinedButton(onClick = onClick, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
-        Text(stringResource(label))
-    }
-}
 
 @Composable
 private fun KeepScreenOn() {

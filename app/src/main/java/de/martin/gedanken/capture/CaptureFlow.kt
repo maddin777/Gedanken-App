@@ -147,6 +147,12 @@ class CaptureFlow(
         }
     }
 
+    /** Zurück zur Liste. Wie beim Verlassen geht nichts verloren, ein leeres Tippfeld wird einfach geschlossen. */
+    fun close() {
+        leave()
+        if (state.value is CaptureState.Typing) mutableState.value = CaptureState.Idle
+    }
+
     override fun onCleared() = leave()
 
     private fun onSpeech(event: SpeechEvent) {

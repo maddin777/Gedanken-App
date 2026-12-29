@@ -11,22 +11,20 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
-import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import de.martin.gedanken.capture.CaptureActions
 import de.martin.gedanken.capture.CaptureFlow
-import de.martin.gedanken.capture.CaptureScreen
+import de.martin.gedanken.list.ListModel
+import de.martin.gedanken.ui.GedankenScreen
+import de.martin.gedanken.ui.GedankenTheme
 
 class MainActivity : ComponentActivity() {
 
     private val flow: CaptureFlow by viewModels {
         viewModelFactory { initializer { (application as GedankenApp).captureFlow() } }
+    }
+    private val list: ListModel by viewModels {
+        viewModelFactory { initializer { (application as GedankenApp).listModel() } }
     }
 
     /** Die Aufnahme beginnt beim Öffnen über das Symbol, nicht beim Entsperren oder Zurückwechseln. */
@@ -43,19 +41,8 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         val fromHistory = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
         startRequested = savedInstanceState == null && !fromHistory
-        val actions = CaptureActions(
-            onStart = { startWithMic(byButton = true) },
-            onFinish = flow::finish,
-            onType = flow::type,
-            onDraftChange = flow::changeDraft,
-            onSaveDraft = flow::saveDraft,
-            onLoadModel = flow::loadModel,
-        )
         setContent {
-            val state by flow.state.collectAsState()
-            MaterialTheme(colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
-                CaptureScreen(state, actions)
-            }
+            GedankenTheme { GedankenScreen(flow, list, onRecord = { startWithMic(byButton = true) }) }
         }
     }
 
@@ -74,7 +61,10 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
-        if (!isChangingConfigurations) flow.leave()
+        if (!isChangingConfigurations) {
+            flow.leave()
+            list.leave()
+        }
         super.onStop()
     }
 
