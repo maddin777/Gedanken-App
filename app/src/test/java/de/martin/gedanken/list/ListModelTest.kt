@@ -116,6 +116,60 @@ class ListModelTest {
         assertEquals(listOf("Brot", "Milch und Eier"), model.texts())
     }
 
+    /** Beim Bearbeiten wird die Erkennung im Hintergrund fertig und ändert oder entfernt denselben Eintrag. */
+    private val backgroundChanges = mapOf<String, suspend () -> Unit>(
+        "Hafermilch" to { dao.replaceText(milk.id, "Milch", "Hafermilch") },
+        "" to { dao.discard(milk.id, "Milch") },
+    )
+
+    @Test
+    fun `ohne Änderung geöffnet und verlassen überschreibt nichts, was inzwischen erkannt wurde`() = runTest {
+        listOf(ListModel::leave, ListModel::saveEdit).forEach { end ->
+            backgroundChanges.forEach { (recognized, change) ->
+                dao.all.value = listOf(milk)
+                val model = model()
+                model.edit(milk)
+                change()
+                end(model)
+                runCurrent()
+                assertEquals(listOf(recognized).filter { it.isNotEmpty() }, model.texts())
+                assertEquals(null, model.editing.value)
+            }
+        }
+    }
+
+    @Test
+    fun `Getipptes und inzwischen Erkanntes bleiben beide erhalten`() = runTest {
+        listOf(ListModel::leave, ListModel::saveEdit).forEach { end ->
+            backgroundChanges.forEach { (recognized, change) ->
+                dao.all.value = listOf(milk)
+                val model = model()
+                model.edit(milk)
+                model.changeEdit("von Hand")
+                change()
+                end(model)
+                runCurrent()
+                assertEquals(listOf("von Hand", recognized).filter { it.isNotEmpty() }, model.texts())
+                assertEquals(null, model.editing.value)
+                assertEquals(null, model.notice.value)
+                assertEquals("bleibt bei seinem Tag", milk.createdAt, dao.all.value.last().createdAt)
+            }
+        }
+    }
+
+    @Test
+    fun `doppelter Tipp auf Speichern legt keinen zweiten Eintrag an`() = runTest {
+        val model = model()
+        dao.insertMillis = 50
+        model.edit(milk)
+        model.changeEdit("Hafermilch")
+        model.saveEdit()
+        model.saveEdit()
+        model.leave()
+        advanceTimeBy(500)
+        assertEquals(listOf("Brot", "Hafermilch"), model.texts())
+    }
+
     @Test
     fun `scheitert das Schreiben, steht es da und nichts geht verloren`() = runTest {
         val model = model()
@@ -129,7 +183,7 @@ class ListModelTest {
         model.changeEdit("wichtig")
         model.saveEdit()
         runCurrent()
-        assertEquals(Editing(1, "wichtig"), model.editing.value)
+        assertEquals(Editing(milk, "wichtig"), model.editing.value)
         assertEquals(2, errors.size)
     }
 

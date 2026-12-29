@@ -46,6 +46,7 @@ class CaptureFlowTest {
         thoughts = dao,
         scope = this,
         noText = "noch ohne Text",
+        failedText = "nicht erkannt",
         rescue = { rescued += it },
         now = { time },
         log = { logged += it },
@@ -451,7 +452,7 @@ class CaptureFlowTest {
             flow.leave()
             speech.emit(Failed(failure))
             settle(flow)
-            assertEquals("$failure", listOf("noch ohne Text"), texts())
+            assertEquals("$failure", listOf("nicht erkannt"), texts())
         }
     }
 
@@ -464,13 +465,75 @@ class CaptureFlowTest {
         speech.emit(CaughtUp)
         advanceTimeBy(CaptureFlow.ANSWER_TIMEOUT + 1.milliseconds)
         settle(flow)
-        assertEquals(listOf("noch ohne Text"), texts())
+        assertEquals(listOf("nicht erkannt"), texts())
         assertFalse(speech.active)
+    }
+
+    /** Handy liegt schon da, der Bildschirm geht aus, und die Kachel schließt sich: Die Meldung sieht niemand. */
+    @Test
+    fun `scheitert die Aufnahme auf dem Bildschirm, hält nach dem Weggehen ein Eintrag sie fest`() = runTest {
+        listOf(CaptureFlow::leave, CaptureFlow::close).forEach { end ->
+            dao.all.value = emptyList()
+            val flow = flow()
+            val begin = time
+            flow.start()
+            speech.emit(Ready)
+            flow.finish()
+            speech.emit(Failed(SpeechFailure.OTHER))
+            assertEquals(Typing(problem = Problem.RECORDING_FAILED), settle(flow))
+            assertTrue("noch steht die Meldung da", saved.isEmpty())
+            end(flow)
+            end(flow)
+            settle(flow)
+            assertEquals(listOf("nicht erkannt"), texts())
+            assertEquals(begin, saved.single().createdAt)
+        }
+    }
+
+    @Test
+    fun `wer nach der Meldung tippt oder neu spricht, bekommt keinen zusätzlichen Eintrag`() = runTest {
+        val flow = flow()
+        fun fail() {
+            flow.start()
+            speech.emit(Ready)
+            speech.emit(Failed(SpeechFailure.OTHER))
+        }
+        fail()
+        flow.changeDraft("getippt")
+        flow.leave()
+        settle(flow)
+        fail()
+        flow.start()
+        speech.emit(Ready)
+        speech.emit(Segment("gesprochen"))
+        speech.emit(Finished)
+        settle(flow)
+        flow.leave()
+        settle(flow)
+        assertEquals(listOf("getippt", "gesprochen"), texts())
+    }
+
+    @Test
+    fun `fällt das Mikrofon aus, heißt nichts gehört nicht, dass niemand gesprochen hat`() = runTest {
+        val flow = flow()
+        flow.start()
+        speech.emit(Ready)
+        speech.emit(MicLost)
+        speech.emit(Finished)
+        assertEquals(Typing(problem = Problem.RECORDING_FAILED), settle(flow))
+
+        flow.start()
+        speech.emit(Ready)
+        speech.emit(MicLost)
+        flow.leave()
+        speech.emit(Finished)
+        settle(flow)
+        assertEquals(listOf("nicht erkannt"), texts())
     }
 
     @Test
     fun `hat der Nutzer den vorläufigen Eintrag schon geändert oder abgehakt, bekommt der Text einen eigenen`() = runTest {
-        val changes = listOf<suspend (Long) -> Unit>({ dao.updateText(it, "von Hand") }, { dao.markDone(it, time) })
+        val changes = listOf<suspend (Long) -> Unit>({ dao.replaceText(it, "noch ohne Text", "von Hand") }, { dao.markDone(it, time) })
         changes.forEach { change ->
             dao.all.value = emptyList()
             val flow = flow()
@@ -575,7 +638,7 @@ class CaptureFlowTest {
         assertEquals(Saved("neu"), settle(flow))
 
         assertTrue(flow.showRescued("wichtig"))
-        assertEquals(Typing("wichtig", Problem.SAVE_FAILED), flow.state.value)
+        assertEquals(Typing("wichtig", Problem.SAVE_FAILED, field = 1), flow.state.value)
         flow.saveDraft()
         settle(flow)
         assertEquals(listOf("neu", "wichtig"), texts())

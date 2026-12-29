@@ -47,7 +47,7 @@ class MainActivity : ComponentActivity() {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 // Bei jedem Wechsel neu versuchen, bis der Bildschirm frei ist.
                 combine(rescued, flow.state) { text, _ -> text }.collect { text ->
-                    if (text.isNotEmpty() && flow.showRescued(text)) rescued.value = ""
+                    if (text.isNotEmpty() && flow.showRescued(text)) rescued.compareAndSet(text, "")
                 }
             }
         }

@@ -82,7 +82,11 @@ class CaptureActivity : ComponentActivity() {
     }
 
     override fun onStop() {
-        if (!isChangingConfigurations) flow.close()
+        if (!isChangingConfigurations) {
+            flow.leave()
+            // Schließt auch ein leeres Tippfeld, damit nichts über der Sperre stehen bleibt.
+            flow.close()
+        }
         super.onStop()
     }
 

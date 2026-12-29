@@ -22,7 +22,8 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-data class Editing(val id: Long, val draft: String)
+/** [thought] ist der Eintrag, wie er beim Öffnen dastand. */
+data class Editing(val thought: Thought, val draft: String = thought.text)
 
 sealed interface Notice {
     data class Done(val thought: Thought) : Notice
@@ -58,6 +59,7 @@ class ListModel(
     private val mutableNotice = MutableStateFlow<Notice?>(null)
     val notice: StateFlow<Notice?> = mutableNotice.asStateFlow()
     private var noticeTimer: Job? = null
+    private var savingEdit = false
 
     fun check(thought: Thought) = write({ dao.markDone(thought.id, now()) }) {
         log("Abgehakt: Eintrag ${thought.id}")
@@ -71,7 +73,7 @@ class ListModel(
     }
 
     fun edit(thought: Thought) {
-        mutableEditing.value = Editing(thought.id, thought.text)
+        mutableEditing.value = Editing(thought)
     }
 
     fun changeEdit(text: String) {
@@ -82,12 +84,27 @@ class ListModel(
         mutableEditing.value = null
     }
 
-    /** Bei einem Fehler bleibt der Bearbeiten-Bildschirm mit dem Text offen. */
+    /**
+     * Bei einem Fehler bleibt der Bearbeiten-Bildschirm mit dem Text offen. Hat die Erkennung den Eintrag inzwischen
+     * ergänzt oder entfernt, wird das Getippte ein eigener Eintrag.
+     */
     fun saveEdit() {
         val current = mutableEditing.value ?: return
-        if (current.draft.isBlank()) return
-        write({ dao.updateText(current.id, current.draft.trim()) }) {
-            if (mutableEditing.value?.id == current.id) mutableEditing.value = null
+        val old = current.thought
+        val new = current.draft.trim()
+        if (savingEdit || new.isEmpty()) return
+        if (new == old.text) return cancelEdit()
+        savingEdit = true
+        write({
+            try {
+                val changed = dao.replaceText(old.id, old.text, new)
+                if (changed == 0) dao.insert(Thought(text = new, createdAt = old.createdAt))
+                1
+            } finally {
+                savingEdit = false
+            }
+        }) {
+            if (mutableEditing.value?.thought == old) mutableEditing.value = null
         }
     }
 

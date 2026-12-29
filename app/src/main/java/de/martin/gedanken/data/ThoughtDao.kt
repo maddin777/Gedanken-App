@@ -13,12 +13,12 @@ interface ThoughtDao {
     @Insert
     suspend fun insert(thought: Thought): Long
 
-    @Query("UPDATE thought SET text = :text WHERE id = :id")
-    suspend fun updateText(id: Long, text: String): Int
-
-    /** Setzt den fertigen Text ein, außer der Nutzer hat den vorläufigen Eintrag inzwischen geändert oder abgehakt. */
-    @Query("UPDATE thought SET text = :text WHERE id = :id AND text = :provisional AND doneAt IS NULL")
-    suspend fun completeText(id: Long, provisional: String, text: String): Int
+    /**
+     * Ändert den Text nur, wenn der Eintrag noch offen ist und [before] enthält. Der Nutzer und die Erkennung im Hintergrund
+     * können denselben Eintrag ändern wollen, keiner darf den anderen still überschreiben.
+     */
+    @Query("UPDATE thought SET text = :after WHERE id = :id AND text = :before AND doneAt IS NULL")
+    suspend fun replaceText(id: Long, before: String, after: String): Int
 
     /** Nur für vorläufige Einträge, zu denen niemand etwas gesagt hat. Alles andere wird nie gelöscht. */
     @Query("DELETE FROM thought WHERE id = :id AND text = :provisional")

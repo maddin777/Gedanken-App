@@ -44,16 +44,15 @@ class SpeechOnDeviceProbe {
             return id
         }
 
-        override suspend fun completeText(id: Long, provisional: String, text: String): Int {
-            val index = all.indexOfFirst { it.id == id && it.text == provisional }
-            if (index >= 0) all[index] = all[index].copy(text = text)
+        override suspend fun replaceText(id: Long, before: String, after: String): Int {
+            val index = all.indexOfFirst { it.id == id && it.text == before }
+            if (index >= 0) all[index] = all[index].copy(text = after)
             return if (index >= 0) 1 else 0
         }
 
         override suspend fun discard(id: Long, provisional: String) =
             if (all.removeIf { it.id == id && it.text == provisional }) 1 else 0
 
-        override suspend fun updateText(id: Long, text: String) = 0
         override suspend fun markDone(id: Long, doneAt: Instant) = 0
         override suspend fun restore(id: Long) = 0
         override fun observeOpen() = emptyFlow<List<Thought>>()
@@ -91,7 +90,7 @@ class SpeechOnDeviceProbe {
             val recognizer = AndroidRecognizer(instrumentation.targetContext)
             return BufferedSpeechInput(FileMicrophone(file), recognizer, turn, scope, SystemClock::elapsedRealtime, ::log)
         }
-        return CaptureFlow(::input, dao, scope, "OHNE TEXT", { log("GERETTET $it") }, log = ::log)
+        return CaptureFlow(::input, dao, scope, "OHNE TEXT", "NICHT ERKANNT", { log("GERETTET $it") }, log = ::log)
     }
 
     private fun onMain(action: () -> Unit) = instrumentation.runOnMainSync(action)

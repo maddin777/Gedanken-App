@@ -39,7 +39,7 @@ open class GedankenApp : Application() {
     )
 
     /**
-     * Text, der sich im Hintergrund nicht speichern ließ. Nur die App zeigt ihn, nie der Aufnahme-Bildschirm der Kachel,
+     * Text, der sich nicht speichern ließ, während niemand hinsah. Nur die App zeigt ihn, nie der Aufnahme-Bildschirm der Kachel,
      * denn der liegt über der Sperre.
      */
     val rescued = MutableStateFlow("")
@@ -65,6 +65,7 @@ open class GedankenApp : Application() {
         thoughts = thoughts(),
         scope = scope,
         noText = getString(R.string.capture_no_text),
+        failedText = getString(R.string.capture_failed),
         rescue = ::rescue,
         log = { Log.i("Gedanken", it) },
     )

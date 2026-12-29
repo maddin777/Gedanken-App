@@ -22,9 +22,10 @@ class FakeThoughtDao(vararg start: Thought) : ThoughtDao {
         return id
     }
 
-    override suspend fun updateText(id: Long, text: String) = change(id) { it.copy(text = text) }
-    override suspend fun completeText(id: Long, provisional: String, text: String) =
-        change(id, { it.text == provisional && it.doneAt == null }) { it.copy(text = text) }
+    override suspend fun replaceText(id: Long, before: String, after: String): Int {
+        if (insertMillis > 0) delay(insertMillis)
+        return change(id, { it.text == before && it.doneAt == null }) { it.copy(text = after) }
+    }
 
     override suspend fun discard(id: Long, provisional: String): Int {
         val hits = change(id, { it.text == provisional }) { it }

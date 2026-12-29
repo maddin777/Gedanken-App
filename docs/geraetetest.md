@@ -83,14 +83,14 @@ Auf 0,2 s Ton allein meldete sich der entladene Erkenner 60 s lang nicht. Der St
 | Zweite Aufnahme beginnt, während die erste noch nicht erkannt ist | bestanden, die zweite hört sofort zu, beide Texte vollständig |
 | Zweite Aufnahme gleich nach Abbruch der ersten (23:06, Stand davor) | bestanden, Fehler 11 abgefangen |
 
-Gibt der Erkenner auf, bevor er gearbeitet hat, bekommt er den ganzen Ton ein zweites Mal. Das ist nur mit der Attrappe
+Gibt der Erkenner auf, bevor Text da ist, bekommt er den ganzen Ton ein zweites Mal. Das ist nur mit der Attrappe
 geprüft, am Pixel trat es mit dem neuen Weg bisher nicht auf.
 
 In Einheit 8 kam dazu, dass eine verlassene Aufnahme sofort als vorläufiger Eintrag in der Liste steht und im Hintergrund
-fertig erkannt wird. Proben mit diesem Stand (29.12.2026, 23:51 bis 23:58), alle bestanden: Pause im Satz, zwei Aufnahmen
-überschneiden sich, verlassen bevor Text da ist, dazu neu `stilleVerlassen` (nichts gesagt und nach 0,5 oder 3 s verlassen,
-der vorläufige Eintrag verschwindet wieder). Mit echtem Mikrofon ist dieser Stand noch nicht
-geprüft, der Aufnahmeweg selbst ist unverändert.
+fertig erkannt wird. Auch die Spracheingabe wurde dabei geändert (zweiter Versuch bis zum ersten Text, sofortige Meldung,
+wenn Erkenner oder Mikrofon ausfallen). Proben mit diesem Stand (30.12.2026, 00:12 bis 00:14), alle vier bestanden: Pause im
+Satz, zwei Aufnahmen überschneiden sich, verlassen bevor Text da ist, dazu neu `stilleVerlassen` (nichts gesagt und nach 0,5
+oder 3 s verlassen, der vorläufige Eintrag verschwindet wieder). Mit echtem Mikrofon ist dieser Stand noch nicht geprüft.
 
 So läuft die Probe erneut (nie `connectedAndroidTest`, das löscht die App samt Einträgen):
 `gradlew assembleDebugAndroidTest`, dann `adb install -r -t` mit der APK aus `app/build/outputs/apk/androidTest/debug`, dann

@@ -1,6 +1,11 @@
 package de.martin.gedanken.data
 
 import android.content.Context
+import android.database.DatabaseUtils
+import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteDiskIOException
+import androidx.sqlite.db.SupportSQLiteDatabase
+import androidx.sqlite.db.SupportSQLiteOpenHelper
 import androidx.test.core.app.ApplicationProvider
 import de.martin.gedanken.R
 import java.time.Instant
@@ -9,6 +14,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -68,17 +74,38 @@ class ThoughtDaoTest {
         assertEquals("der Hinweis kommt nur einmal", 2, openTexts().size)
     }
 
+    /** Ohne Gegenmaßnahme löscht androidx.sqlite die Datei, wenn beim Öffnen zweimal etwas schiefgeht. */
+    @Test
+    fun `ein Lesefehler beim Öffnen löscht die Datei nicht`() {
+        val file = context.getDatabasePath("lesefehler.db")
+        fun open(onOpen: () -> Unit) = KeepDamagedFile("Hinweis").create(
+            SupportSQLiteOpenHelper.Configuration.builder(context).name(file.name).callback(
+                object : SupportSQLiteOpenHelper.Callback(1) {
+                    override fun onCreate(db: SupportSQLiteDatabase) = db.execSQL("CREATE TABLE t (x)")
+                    override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+                    override fun onOpen(db: SupportSQLiteDatabase) = onOpen()
+                },
+            ).build(),
+        ).use { it.writableDatabase.execSQL("INSERT INTO t VALUES (1)") }
+        open {}
+        assertThrows(IllegalStateException::class.java) { open { throw SQLiteDiskIOException("Lesefehler") } }
+        open {}
+        SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READONLY).use { db ->
+            assertEquals("beide Einträge sind da", 2L, DatabaseUtils.queryNumEntries(db, "t"))
+        }
+    }
+
     @Test
     fun `eine neue Datenbank enthält keinen Hinweis und Ergänzen trifft nur den unveränderten Eintrag`() = runTest {
         val id = dao.insert(Thought(text = "vorläufig", createdAt = nine))
-        assertEquals(0, dao.completeText(id, "anderer Stand", "fertig"))
-        assertEquals(1, dao.completeText(id, "vorläufig", "fertig"))
+        assertEquals(0, dao.replaceText(id, "anderer Stand", "fertig"))
+        assertEquals(1, dao.replaceText(id, "vorläufig", "fertig"))
         assertEquals(0, dao.discard(id, "vorläufig"))
         assertEquals(listOf("fertig"), openTexts())
 
         val done = dao.insert(Thought(text = "vorläufig", createdAt = ten))
         dao.markDone(done, eleven)
-        assertEquals("abgehakt bleibt abgehakt", 0, dao.completeText(done, "vorläufig", "fertig"))
+        assertEquals("abgehakt bleibt abgehakt", 0, dao.replaceText(done, "vorläufig", "fertig"))
 
         val empty = dao.insert(Thought(text = "vorläufig", createdAt = eleven))
         assertEquals(1, dao.discard(empty, "vorläufig"))
@@ -99,7 +126,7 @@ class ThoughtDaoTest {
         val id = dao.insert(Thought(text = "Mlich kaufen", createdAt = nine))
         dao.insert(Thought(text = "Brot kaufen", createdAt = ten))
 
-        assertEquals(1, dao.updateText(id, "Milch kaufen"))
+        assertEquals(1, dao.replaceText(id, "Mlich kaufen", "Milch kaufen"))
 
         assertEquals(listOf("Brot kaufen", "Milch kaufen"), openTexts())
         assertEquals(nine, dao.observeOpen().first().last().createdAt)
@@ -121,7 +148,7 @@ class ThoughtDaoTest {
 
     @Test
     fun `unbekannter Eintrag meldet null Treffer`() = runTest {
-        assertEquals(0, dao.updateText(99, "x"))
+        assertEquals(0, dao.replaceText(99, "x", "y"))
         assertEquals(0, dao.markDone(99, nine))
         assertEquals(0, dao.restore(99))
     }

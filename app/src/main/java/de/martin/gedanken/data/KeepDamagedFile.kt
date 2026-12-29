@@ -1,5 +1,6 @@
 package de.martin.gedanken.data
 
+import android.database.sqlite.SQLiteException
 import android.util.Log
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.db.SupportSQLiteOpenHelper
@@ -8,7 +9,8 @@ import java.io.File
 
 /**
  * Android löscht eine beschädigte Datenbankdatei und beginnt still mit einer leeren. Hier wird sie stattdessen
- * beiseitegelegt, und in der neuen Liste steht [note] als Eintrag.
+ * beiseitegelegt, und in der neuen Liste steht [note] als Eintrag. Lässt sich die Datei nicht retten, scheitert das
+ * Öffnen laut.
  */
 class KeepDamagedFile(private val note: String) : SupportSQLiteOpenHelper.Factory {
 
@@ -28,12 +30,18 @@ class KeepDamagedFile(private val note: String) : SupportSQLiteOpenHelper.Factor
             room.onUpgrade(db, oldVersion, newVersion)
         override fun onDowngrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) =
             room.onDowngrade(db, oldVersion, newVersion)
-        override fun onOpen(db: SupportSQLiteDatabase) = room.onOpen(db)
+
+        /** Bei einer SQLiteException an dieser Stelle löscht androidx.sqlite die Datei, bei anderen Ausnahmen nicht. */
+        override fun onOpen(db: SupportSQLiteDatabase) = try {
+            room.onOpen(db)
+        } catch (e: SQLiteException) {
+            throw IllegalStateException("Datenbank lässt sich nicht öffnen", e)
+        }
 
         override fun onCreate(db: SupportSQLiteDatabase) {
             room.onCreate(db)
             val file = File(db.path ?: return)
-            val damaged = file.parentFile?.list { _, name -> name.startsWith(file.name + DAMAGED) }
+            val damaged = file.parentFile?.list { _, name -> name.matches(Regex(Regex.escape(file.name + DAMAGED) + "\\d+")) }
             if (damaged.isNullOrEmpty()) return
             db.execSQL("INSERT INTO thought (text, createdAt) VALUES (?, ?)", arrayOf<Any>(note, System.currentTimeMillis()))
         }
@@ -44,10 +52,12 @@ class KeepDamagedFile(private val note: String) : SupportSQLiteOpenHelper.Factor
             if (db.isOpen) db.close()
             if (path == null) return
             val suffix = DAMAGED + System.currentTimeMillis()
-            listOf("", "-wal", "-shm", "-journal").forEach { part ->
+            // Die Hauptdatei zuerst: Bleibt sie liegen, müssen auch die Begleitdateien mit den neuesten Einträgen bleiben.
+            for (part in listOf("", "-wal", "-shm", "-journal")) {
                 val file = File(path + part)
                 if (file.exists() && !file.renameTo(File(path + suffix + part))) {
                     Log.e("Gedanken", "Beiseitelegen gescheitert: ${file.name}")
+                    if (part.isEmpty()) return
                 }
             }
         }

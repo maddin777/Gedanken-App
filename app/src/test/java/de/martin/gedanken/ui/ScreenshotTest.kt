@@ -99,7 +99,7 @@ class ScreenshotTest {
 
     @Test
     fun bearbeiten() = shot("bearbeiten-hell") {
-        EditScreen(Editing(1, "Paket bei der Post abholen"), failed = false, {}, {}, {})
+        EditScreen(Editing(Thought(1, "Paket bei der Post abholen", Instant.EPOCH)), failed = false, {}, {}, {})
     }
 
     private fun shot(name: String, content: @Composable () -> Unit) {

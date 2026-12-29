@@ -34,8 +34,11 @@ sealed interface CaptureState {
         val slow: Boolean = false,
     ) : CaptureState
 
-    /** Tippen. Jedes Problem mit der Aufnahme landet hier, damit der Gedanke trotzdem sofort aufgeschrieben werden kann. */
-    data class Typing(val draft: String = "", val problem: Problem? = null) : CaptureState
+    /**
+     * Tippen. Jedes Problem mit der Aufnahme landet hier, damit der Gedanke trotzdem sofort aufgeschrieben werden kann.
+     * Das Tippfeld liest [draft] nur beim Öffnen, eine andere [field] heißt: neu öffnen.
+     */
+    data class Typing(val draft: String = "", val problem: Problem? = null, val field: Int = 0) : CaptureState
     data class Saving(val text: String) : CaptureState
     data class Saved(val text: String) : CaptureState
 }
@@ -53,14 +56,15 @@ enum class Problem {
  *
  * [newSpeech] liefert für jede Aufnahme eine eigene Spracheingabe. [scope] muss die Oberfläche überleben, sonst bricht das
  * Speichern beim Verlassen ab. Nur vom Hauptthread benutzen. [log] bekommt Abläufe und Textlängen, nie den Text selbst.
- * [noText] ist der vorläufige Eintrag, solange noch kein Wort erkannt ist. [rescue] bekommt Text aus dem Hintergrund, der
- * sich nicht speichern ließ.
+ * [noText] ist der vorläufige Eintrag, solange noch kein Wort erkannt ist, [failedText] der endgültige, wenn das scheitert.
+ * [rescue] bekommt Text, der sich nicht speichern ließ, während niemand hinsieht.
  */
 class CaptureFlow(
     private val newSpeech: () -> SpeechInput,
     private val thoughts: ThoughtDao,
     private val scope: CoroutineScope,
     private val noText: String,
+    private val failedText: String,
     private val rescue: (String) -> Unit,
     private val now: () -> Instant = Instant::now,
     private val log: (String) -> Unit = {},
@@ -73,8 +77,12 @@ class CaptureFlow(
     private var take: Take? = null
     private var startAfterSaving = false
 
-    /** Der Bildschirm ist weg, niemand sieht mehr [state]. */
-    private var cleared = false
+    /** Niemand sieht mehr [state], bis hier wieder etwas beginnt. */
+    private var left = false
+
+    /** Beginn einer gescheiterten Aufnahme, von der bisher nur die Meldung auf dem Bildschirm zeugt. */
+    private var failedAt: Instant? = null
+    private var fields = 0
 
     /** Neue Aufnahme. Ein noch offener Entwurf wird vorher gespeichert und nicht verworfen. */
     fun start() {
@@ -96,6 +104,8 @@ class CaptureFlow(
 
     private fun begin() {
         log("Aufnahme beginnt")
+        left = false
+        failedAt = null
         mutableState.value = CaptureState.Listening()
         // Erst merken, dann starten: Schon der erste Schritt kann scheitern.
         Take().also { take = it }.start()
@@ -114,18 +124,21 @@ class CaptureFlow(
         val current = take
         if (current != null && current.caughtUp && current.text.isNotBlank()) return current.stopForTyping()
         letGo()
+        left = false
         mutableState.value = CaptureState.Typing()
     }
 
     /** Zeigt Text, der sich nicht speichern ließ. Falsch, wenn der Bildschirm gerade belegt ist. */
     fun showRescued(text: String): Boolean {
         if (state.value !is CaptureState.Idle && state.value !is CaptureState.Saved) return false
-        mutableState.value = CaptureState.Typing(text, Problem.SAVE_FAILED)
+        left = false
+        mutableState.value = CaptureState.Typing(text, Problem.SAVE_FAILED, ++fields)
         return true
     }
 
     fun changeDraft(text: String) {
         val current = state.value as? CaptureState.Typing ?: return
+        left = false
         mutableState.value = current.copy(draft = text)
     }
 
@@ -160,25 +173,34 @@ class CaptureFlow(
     /** Die App ist nicht mehr zu sehen: aufhören zuzuhören und sichern, was gesprochen ist. */
     fun leave() {
         startAfterSaving = false
+        left = true
         when (state.value) {
             is CaptureState.Listening -> {
                 letGo()
                 mutableState.value = CaptureState.Idle
             }
-            is CaptureState.Typing -> saveDraft()
+            is CaptureState.Typing -> {
+                noteFailure()
+                saveDraft()
+            }
             else -> Unit
         }
     }
 
     /** Zurück zur Liste. Wie beim Verlassen geht nichts verloren, ein leeres Tippfeld wird einfach geschlossen. */
     fun close() {
-        leave()
-        if ((state.value as? CaptureState.Typing)?.draft?.isBlank() == true) mutableState.value = CaptureState.Idle
+        val current = state.value as? CaptureState.Typing ?: return leave()
+        noteFailure()
+        if (current.draft.isBlank()) mutableState.value = CaptureState.Idle else saveDraft()
     }
 
-    override fun onCleared() {
-        cleared = true
-        leave()
+    override fun onCleared() = leave()
+
+    /** Die Meldung verschwindet mit dem Bildschirm, womöglich ungesehen. Dann hält ein Eintrag die Aufnahme fest. */
+    private fun noteFailure() {
+        val at = failedAt ?: return
+        failedAt = null
+        if ((state.value as? CaptureState.Typing)?.draft.isNullOrBlank()) scope.launch { insertOrRescue(failedText, at) }
     }
 
     /** Gibt den Bildschirm frei. Das Mikrofon geht zu, das schon Gesprochene wird im Hintergrund fertig erkannt. */
@@ -204,6 +226,7 @@ class CaptureFlow(
         private var slow = false
         private var over = false
         private var forTyping = false
+        private var micLost = false
 
         /** Vorläufiger Eintrag, sobald die Aufnahme verlassen ist. */
         private var provisional = ""
@@ -279,7 +302,10 @@ class CaptureFlow(
                     caughtUp = false
                     waitForRecognizer()
                 }
-                SpeechEvent.MicLost -> stop("Mikrofon ausgefallen")
+                SpeechEvent.MicLost -> {
+                    micLost = true
+                    stop("Mikrofon ausgefallen")
+                }
                 is SpeechEvent.Partial -> hear { transcript.partial(event.text) }
                 is SpeechEvent.Segment -> hear { transcript.segment(event.text) }
                 SpeechEvent.Finished -> conclude(Problem.NOTHING_HEARD)
@@ -320,7 +346,9 @@ class CaptureFlow(
          * Einziger Ausgang einer Aufnahme: Text speichern, und nur ohne Text das Problem zeigen. NOTHING_HEARD heißt hier,
          * dass der Erkenner es selbst gesagt hat, nicht dass er nicht geantwortet hat.
          */
-        private fun conclude(problem: Problem) {
+        private fun conclude(reason: Problem) {
+            // Ohne Mikrofon ist "nichts gehört" keine Auskunft darüber, ob jemand gesprochen hat.
+            val problem = if (micLost && reason == Problem.NOTHING_HEARD) Problem.RECORDING_FAILED else reason
             log("Aufnahme zu Ende, ${text.length} Zeichen, $problem")
             cancel()
             if (take !== this) {
@@ -329,7 +357,10 @@ class CaptureFlow(
             }
             take = null
             when {
-                text.isBlank() -> mutableState.value = CaptureState.Typing(problem = problem)
+                text.isBlank() -> {
+                    if (micReady && problem != Problem.NOTHING_HEARD) failedAt = startedAt
+                    mutableState.value = CaptureState.Typing(problem = problem)
+                }
                 forTyping -> mutableState.value = CaptureState.Typing(text)
                 else -> store(text, startedAt)
             }
@@ -337,13 +368,13 @@ class CaptureFlow(
 
         private suspend fun complete(nothingSaid: Boolean) {
             val id = secured?.await()
-            val final = text.ifBlank { noText }
+            val final = text.ifBlank { failedText }
             when {
                 nothingSaid -> if (id != null) attempt { thoughts.discard(id, provisional) }
                 id != null && final == provisional -> Unit
-                id != null && (attempt { thoughts.completeText(id, provisional, final) } ?: 0) > 0 -> log("Text ergänzt")
+                id != null && (attempt { thoughts.replaceText(id, provisional, final) } ?: 0) > 0 -> log("Text ergänzt")
                 // Der vorläufige Eintrag fehlt, ist schon abgehakt oder geändert: Der Text bekommt einen eigenen.
-                insert(final, startedAt) == null -> rescue(final)
+                else -> insertOrRescue(final, startedAt)
             }
         }
 
@@ -359,13 +390,18 @@ class CaptureFlow(
     }
 
     private fun store(text: String, createdAt: Instant) {
+        failedAt = null
         mutableState.value = CaptureState.Saving(text)
         scope.launch {
             if (insert(text, createdAt) == null) {
                 // Der Text bleibt sichtbar stehen und lässt sich erneut speichern.
                 startAfterSaving = false
-                mutableState.value = CaptureState.Typing(text, Problem.SAVE_FAILED)
-                if (cleared) rescue(text)
+                if (left) {
+                    mutableState.value = CaptureState.Idle
+                    rescue(text)
+                } else {
+                    mutableState.value = CaptureState.Typing(text, Problem.SAVE_FAILED)
+                }
             } else if (startAfterSaving) {
                 // Ohne Umweg über Saved, sonst schließt sich der Aufnahme-Bildschirm der Kachel.
                 startAfterSaving = false
@@ -374,6 +410,10 @@ class CaptureFlow(
                 mutableState.value = CaptureState.Saved(text.trim())
             }
         }
+    }
+
+    private suspend fun insertOrRescue(text: String, createdAt: Instant) {
+        if (insert(text, createdAt) == null) rescue(text)
     }
 
     private suspend fun insert(text: String, createdAt: Instant): Long? =

@@ -9,6 +9,7 @@ import android.content.Intent
 import android.os.Looper
 import android.service.quicksettings.TileService
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -21,6 +22,7 @@ import de.martin.gedanken.data.Thought
 import de.martin.gedanken.data.ThoughtDao
 import de.martin.gedanken.speech.FakeSpeech
 import de.martin.gedanken.speech.SpeechEvent
+import de.martin.gedanken.speech.SpeechFailure
 import de.martin.gedanken.speech.SpeechInput
 import java.time.Duration
 import java.time.Instant
@@ -251,6 +253,31 @@ class CaptureLaunchTest {
     }
 
     @Test
+    fun `geretteter Text steht auch dann im Tippfeld, wenn vorher ein leeres offen war`() {
+        val main = openByIcon()
+        listening.single().emit(SpeechEvent.Ready)
+        compose.onNodeWithText("Tippen").performClick()
+        app.dao.error = IllegalStateException("Speicher voll")
+        unfinished.single().emit(SpeechEvent.Segment("wichtig"))
+        finishUnseen()
+        assertEquals("das offene Feld bleibt ungestört", "wichtig", app.rescued.value)
+        compose.runOnUiThread { main.get().onBackPressedDispatcher.onBackPressed() }
+        compose.onNode(hasSetTextAction()).assertTextContains("wichtig")
+    }
+
+    @Test
+    fun `gescheiterte Aufnahme und weggelegt hinterlässt einen Eintrag`() {
+        keyguard.setKeyguardLocked(true)
+        val capture = openByTile()
+        listening.single().emit(SpeechEvent.Ready)
+        listening.single().emit(SpeechEvent.Failed(SpeechFailure.OTHER))
+        capture.pause().stop()
+        wait()
+        assertTrue(capture.get().isFinishing)
+        assertEquals(listOf("geheimer Eintrag", "Aufnahme nicht erkannt"), texts)
+    }
+
+    @Test
     fun `scheitert das Speichern des Entwurfs beim Schließen, behält ihn die App`() {
         val capture = openByTile()
         compose.onNodeWithText("Tippen").performClick()
@@ -258,10 +285,15 @@ class CaptureLaunchTest {
         app.dao.error = IllegalStateException("Speicher voll")
         capture.pause().stop()
         wait()
-        assertEquals("noch steht er auf dem Bildschirm", "", app.rescued.value)
+        assertTrue(capture.get().isFinishing)
+        assertEquals("Entwurf", app.rescued.value)
         capture.destroy()
         wait()
-        assertEquals("Entwurf", app.rescued.value)
+
+        app.dao.error = null
+        openByIcon()
+        wait()
+        assertEquals("genau einmal", listOf("geheimer Eintrag", "Entwurf"), texts)
     }
 
     @Test

@@ -13,6 +13,7 @@
     <string name="capture_save">Speichern</string>
     <string name="capture_saved">Gespeichert</string>
     <string name="capture_no_text">Aufnahme noch ohne Text</string>
+    <string name="capture_failed">Aufnahme nicht erkannt</string>
     <string name="capture_speak">Sprechen</string>
     <string name="capture_allow_mic">Mikrofon erlauben</string>
     <string name="capture_load_model">Sprachmodell laden</string>

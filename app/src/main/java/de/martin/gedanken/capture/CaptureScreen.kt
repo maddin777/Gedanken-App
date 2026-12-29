@@ -14,6 +14,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
@@ -77,7 +78,9 @@ private val CaptureState.Listening.hearing get() = micReady || text.isNotEmpty()
 private fun ColumnScope.Typing(state: CaptureState.Typing, actions: CaptureActions) {
     if (state.problem != null) Title(state.problem.message)
     // Nur wer selbst auf "Tippen" geht, bekommt gleich die Tastatur.
-    DraftField(state.draft, actions.onDraftChange, focused = state.problem == null, Modifier.fillMaxWidth().weight(1f))
+    key(state.field) {
+        DraftField(state.draft, actions.onDraftChange, focused = state.problem == null, Modifier.fillMaxWidth().weight(1f))
+    }
     BigButton(R.string.capture_save, enabled = state.draft.isNotBlank(), onClick = actions.onSaveDraft)
     when (state.problem) {
         Problem.MODEL_MISSING, Problem.MODEL_FAILED -> SmallButton(R.string.capture_load_model, actions.onLoadModel)

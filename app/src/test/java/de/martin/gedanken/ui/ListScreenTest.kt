@@ -1,8 +1,12 @@
 package de.martin.gedanken.ui
 
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -13,7 +17,11 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import de.martin.gedanken.capture.CaptureActions
 import de.martin.gedanken.capture.CaptureFlow
+import de.martin.gedanken.capture.CaptureScreen
+import de.martin.gedanken.capture.CaptureState
+import de.martin.gedanken.capture.Problem
 import de.martin.gedanken.data.FakeThoughtDao
 import de.martin.gedanken.data.Thought
 import de.martin.gedanken.list.ListModel
@@ -50,7 +58,7 @@ class ListScreenTest {
 
     private fun show(vararg thoughts: Thought): FakeThoughtDao {
         val dao = FakeThoughtDao(*thoughts)
-        val flow = CaptureFlow({ speech }, dao, scope, "noch ohne Text", {}, { now })
+        val flow = CaptureFlow({ speech }, dao, scope, "noch ohne Text", "nicht erkannt", {}, { now })
         val list = ListModel(dao, scope, { now }, { ZoneId.of("Europe/Berlin") })
         compose.setContent { GedankenTheme { GedankenScreen(flow, list, onRecord = flow::start) } }
         return dao
@@ -158,4 +166,13 @@ class ListScreenTest {
 
     /** Eintrag 60 ist der neueste und steht oben. */
     private fun sixty() = (60L downTo 1L).map { thought(it, "Eintrag $it", 85 - it) }.toTypedArray()
+
+    /** Das Tippfeld hat einen eigenen Stand. Ohne neue Kennung bliebe es leer, und Weitertippen ersetzte den Text. */
+    @Test
+    fun `geretteter Text ersetzt ein schon offenes leeres Tippfeld`() {
+        var state by mutableStateOf<CaptureState>(CaptureState.Typing())
+        compose.setContent { GedankenTheme { CaptureScreen(state, CaptureActions({}, {}, {}, {}, {}, {})) } }
+        compose.runOnIdle { state = CaptureState.Typing("wichtig", Problem.SAVE_FAILED, field = 1) }
+        compose.onNode(hasSetTextAction()).assertTextContains("wichtig")
+    }
 }

@@ -6,7 +6,7 @@
 ## Aktuell
 Vertrag ist seit 29.12.2026 `aktiv`. Einheiten 1 bis 7 sind fertig, der Gerätetest ist bestanden (docs/geraetetest.md). Die App
 nimmt selbst auf (`BufferedSpeechInput`), speichert selbst, zeigt die Liste und hat eine Kachel. Sie ist auf dem Pixel
-installiert. Einheit 8 läuft: README steht, notierte Schwächen sind behoben, es fehlt die zweite Prüfung.
+installiert. Einheit 8 läuft: README steht, notierte Schwächen sind behoben, es fehlt die letzte Prüfung.
 Nach gewollten Änderungen am Aussehen Soll-Bilder neu aufnehmen (`gradlew testDebugUnitTest -PneueBilder`) und ansehen.
 In der Datenbank auf dem Handy stehen schon echte Einträge des Nutzers: nur mit `adb install -r` aktualisieren, nie
 deinstallieren oder App-Daten löschen.
@@ -58,10 +58,25 @@ Fehlersuche am Gerät: `adb logcat -s Gedanken` mitlaufen lassen (Abläufe ohne 
   weg), bekommt den Bildschirm sofort frei. Sie steht sofort als vorläufiger Eintrag in der Liste und wird im Hintergrund
   fertig erkannt.
 - 29.12.2026: Erste unabhängige Prüfung: DURCHGEFALLEN, zu Recht. Beide Prüfer fanden Wege, auf denen Gesprochenes ohne
-  Meldung fehlte. Behoben, je mit Test und Gegenprobe: vorläufiger Eintrag "Aufnahme noch ohne Text", der nur verschwindet,
-  wenn der Erkenner selbst "nichts gehört" sagt; "Tippen" wartet auf das letzte Wort; steigt Erkenner oder Mikrofon aus,
-  gibt es einen zweiten Versuch oder eine Meldung; eine beschädigte Datenbankdatei wird beiseitegelegt statt gelöscht;
-  Text, der sich nicht speichern lässt, zeigt oder speichert die App beim nächsten Öffnen; check.ps1 ohne Gradle ist rot.
+  Meldung fehlte. Behoben (6ee613e): vorläufiger Eintrag "Aufnahme noch ohne Text"; "Tippen" wartet auf das letzte Wort;
+  steigt Erkenner oder Mikrofon aus, gibt es einen zweiten Versuch oder eine Meldung; eine beschädigte Datenbankdatei wird
+  beiseitegelegt statt gelöscht; Text, der sich nicht speichern lässt, zeigt oder speichert die App beim nächsten Öffnen;
+  check.ps1 ohne Gradle ist rot. Gegenproben, jeder eingebaute Fehler machte Tests rot: kein vorläufiger Eintrag (6),
+  Tippen wartet nicht (2), Schweigen gilt als nichts gehört (2), Entwurf im geschlossenen Bildschirm (1), Neuanfang des
+  Erkenners nicht gemeldet (1), vorzeitiges Ende gilt als fertig (2), Mikrofonausfall still (1), Erkenner bleibt offen (1),
+  leeres Ergebnis löscht (1), beschädigte Datei gelöscht (1).
+- 30.12.2026: Zweite Prüfung: DURCHGEFALLEN. Der vorläufige Eintrag vertrug sich nicht mit offenem "Text ändern". Behoben:
+  Bearbeiten schreibt nur echte Änderungen und nur auf den Stand vom Öffnen (`replaceText`), sonst entsteht ein eigener
+  Eintrag; ein Lesefehler beim Öffnen löscht die Datenbank nicht mehr; eine gescheiterte Aufnahme, deren Meldung niemand
+  sah, bleibt als "Aufnahme nicht erkannt" stehen. Gegenproben, alle rot: unverändert trotzdem geschrieben, kein eigener
+  Eintrag, doppeltes Speichern, Lesefehler löscht, Meldung ungesehen, Eintrag trotz getipptem Text, Mikrofonausfall als
+  "nichts gehört", Tippfeld bleibt leer, Text nur im unsichtbaren Bildschirm.
+- 30.12.2026: Bekannt und offen gelassen, der Nutzer entscheidet: (1) Meldet der Erkenner "nichts gehört", verschwindet der
+  vorläufige Eintrag, auch bei undeutlicher Sprache. Sonst bliebe bei jedem Öffnen ohne Sprechen ein leerer Eintrag. (2) Bricht
+  der Erkenner nach Teiltext ab, steht ein halber Satz ohne Hinweis da. (3) Der Hinweis bei gescheiterter Textänderung
+  läuft nach 5 s ab. (4) Text, der sich nicht speichern lässt, liegt nur im Arbeitsspeicher. (5) Wird die Datenbank im
+  laufenden Betrieb beschädigt, scheitert Speichern sichtbar bis zum Neustart der App. (6) Dreht man das Handy während der
+  Mikrofon-Frage, schließt sich der Aufnahme-Bildschirm.
 - 29.12.2026: Einheit 7 ohne Bildschirmfotos vom Handy: In der Liste stehen echte Einträge des Nutzers. Belegt wird mit
   Protokoll und Datenbankzeiten, das Aussehen mit den Bildern in docs/screenshots.
 - 29.12.2026: Beobachten: Einmal fehlte im Flugmodus das erste Wort ("12. Flugmodus!" statt "Test zwölf Flugmodus"). Ob es
