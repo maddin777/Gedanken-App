@@ -99,7 +99,11 @@ echtem Mikrofon, danach der Neustart.
 |---|---|---|
 | Kachel im Flugmodus, entsperrt | bestanden, ein Wort fehlt | Flugmodus alle 2 s abgefragt: an von 23:17:56 bis 23:18:15. Kachel 23:17:57, Mikrofon nach 266 ms bereit, ohne weiteren Tipp um 23:18:11 gespeichert, Liste öffnet sich. Vorgegeben war "Test zwölf Flugmodus", gespeichert ist "12. Flugmodus!". |
 | Kachel bei gesperrtem Handy | bestanden | 23:18:30 über der Sperre, "Test 13 gesperrt" um 23:18:40 gespeichert, Liste nicht geöffnet. |
-| Neustart | noch offen | |
+| Neustart | **bestanden** | Alle 22 Einträge noch da. Kachel um 23:22:20, "Test 14, Neustart" vollständig um 23:23:05 gespeichert, siehe unten. |
+
+**Neustart im Einzelnen:** Mikrofon nach 0,3 s bereit, der Erkenner arbeitete erst nach 20,7 s und war nach 29,4 s auf dem Stand.
+Gespeichert wurde nach 44,4 s, darin 6 s Stille-Uhr. Der zweite Versuch mit dem ganzen Ton war nicht nötig. Nur die erste
+Aufnahme nach einem Neustart dauert so lange, sonst arbeitet der Erkenner nach höchstens 1,3 s.
 
 Zum fehlenden "Test": Ob es gesprochen wurde, ist nicht belegt. Mit der Computerstimme kam derselbe Satz sechsmal von sechs
 vollständig an (0,2 s und 3 s Stille davor, `SpeechOnDeviceProbe.erstesWort`, 23:19 bis 23:20).

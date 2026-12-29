@@ -4,12 +4,9 @@
 > Nach jeder fertigen Einheit aktualisieren. Eine frische Sitzung muss allein hieraus weitermachen koennen.
 
 ## Aktuell
-Vertrag ist seit 29.12.2026 `aktiv`. Einheiten 1 bis 6 sind fertig. Die App nimmt auf, speichert selbst, zeigt die Liste
-und hat eine Kachel. Sie ist auf dem Pixel installiert, die Kachel ist eingerichtet.
-Einheit 7 (Gerätetest, Haltepunkt) läuft. Seit dem Umbau nimmt die App selbst auf (`BufferedSpeechInput`), deshalb gelten die
-früheren Ergebnisse für Kachel, Sperrbildschirm und Flugmodus nicht mehr. Es fehlt Runde 4 mit dem Nutzer und echtem
-Mikrofon: diese drei, danach der Neustart. Auf dem Pixel liegt solange das Test-Paket `de.martin.gedanken.test`, am Ende
-nur dieses entfernen, nie `de.martin.gedanken`.
+Vertrag ist seit 29.12.2026 `aktiv`. Einheiten 1 bis 7 sind fertig, der Gerätetest ist bestanden (docs/geraetetest.md). Die App
+nimmt selbst auf (`BufferedSpeechInput`), speichert selbst, zeigt die Liste und hat eine Kachel. Sie ist auf dem Pixel
+installiert. Haltepunkt: Einheit 8 erst nach dem Startzeichen des Nutzers.
 Nach gewollten Änderungen am Aussehen Soll-Bilder neu aufnehmen (`gradlew testDebugUnitTest -PneueBilder`) und ansehen.
 In der Datenbank auf dem Handy stehen schon echte Einträge des Nutzers: nur mit `adb install -r` aktualisieren, nie
 deinstallieren oder App-Daten löschen.
@@ -25,7 +22,7 @@ Fehlersuche am Gerät: `adb logcat -s Gedanken` mitlaufen lassen (Abläufe ohne 
 - [x] 4. Aufnahme-Ablauf mit Schnittstelle und Attrappe, Probe-Bildschirm entfernen: live mitlesen, automatisch speichern, Tippen als Ausweg | Beleg: CaptureFlowTest (Erfolg, Abbruch nach Teiltext speichert, nichts verstanden, Mikrofon verweigert, Sprachmodell fehlt, App verlassen)
 - [x] 5. Liste: Gruppen Heute/Gestern/Datum, Abhaken blendet aus, Rückgängig, Text bearbeiten, großer Aufnahmeknopf, Hell und Dunkel | Beleg: ListScreenTest, ScreenshotTest (Bilder in docs/screenshots)
 - [x] 6. Schnellstart: Kachel in den Schnelleinstellungen öffnet die Aufnahme und hört sofort zu; bei gesperrtem Handy ohne Liste | Beleg: CaptureLaunchTest (Start per Kachel-Intent beginnt Aufnahme, gesperrt zeigt keine Einträge)
-- [ ] 7. ⏸ Durchlauf am Gerät mit Screenshots: Kachel, Sperrbildschirm, Flugmodus, Abhaken, Neustart des Handys, große Schrift | Beleg: docs/geraetetest.md mit Ergebnis je Punkt, danach check.ps1 Exit 0
+- [x] 7. ⏸ Durchlauf am Gerät mit Screenshots: Kachel, Sperrbildschirm, Flugmodus, Abhaken, Neustart des Handys, große Schrift | Beleg: docs/geraetetest.md mit Ergebnis je Punkt, danach check.ps1 Exit 0
 - [ ] 8. README (Bedienung, Installation), Gesamt-Check, `/harness-abschluss` mit Prüfer und `harness-stille-fehler` für Aufnahme und Datenbank | Beleg: check.ps1 Exit 0, Prüfer-Urteil BESTANDEN
 
 ## Erledigt
@@ -51,8 +48,16 @@ Fehlersuche am Gerät: `adb logcat -s Gedanken` mitlaufen lassen (Abläufe ohne 
   Activities und Kachel), ManifestPermissionTest (nur dieser Bildschirm darf über die Sperre), check.ps1 Exit 0 mit 75
   Tests. Gegenprobe: acht eingebaute Fehler, jeder fällt auf. Am Pixel aktualisiert, Android kennt die Kachel.
   Am Gerät noch nicht geprüft: Kachel antippen, gesperrtes Handy, zweite Aufnahme während einer laufenden (Einheit 7).
+- 29.12.2026, Einheit 7: Gerätetest in vier Runden mit dem Nutzer, am Ende alles bestanden: Kachel entsperrt und gesperrt,
+  Flugmodus, Abhaken mit Rückgängig, größte Schrift, Neustart. Dabei gefunden und behoben: belegter Erkenner beim Ablösen
+  (Fehler 8 und 11), verlorene Aufnahme nach einem Neustart, verlorener Satz beim schnellen Verlassen der App. Belege:
+  docs/geraetetest.md, check.ps1 Exit 0 (99 Tests), 12 eingebaute Fehler alle erkannt, `SpeechOnDeviceProbe` am Pixel grün.
 
 ## Entscheidungen
+- 29.12.2026: Einheit 7 ohne Bildschirmfotos vom Handy: In der Liste stehen echte Einträge des Nutzers. Belegt wird mit
+  Protokoll und Datenbankzeiten, das Aussehen mit den Bildern in docs/screenshots.
+- 29.12.2026: Beobachten: Einmal fehlte im Flugmodus das erste Wort ("12. Flugmodus!" statt "Test zwölf Flugmodus"). Ob es
+  gesprochen wurde, ist offen. Mit der Computerstimme 6 von 6 richtig.
 - 29.12.2026: Für Einheit 8 ansehen: (1) "Tippen" während des Ladens verwirft schon Gesprochenes. (2) "Zurück" während des
   Ladens lässt "Moment …" bis zu 90 s stehen. (3) Scheitert eine alte Aufnahme, während schon die nächste angefordert ist,
   fehlt die Meldung. (4) Wer mit Text auf dem Schirm geht, verliert womöglich das letzte Wort.
@@ -122,10 +127,7 @@ Fehlersuche am Gerät: `adb logcat -s Gedanken` mitlaufen lassen (Abläufe ohne 
   Modell noch nicht geladen ist. Die gemessenen 13 s waren die Wartezeiten der App selbst.
 
 ## Blockiert
-- 29.12.2026, Einheit 7: Nach einem Neustart des Handys geht die erste Aufnahme verloren, auch nach einem Korrekturversuch
-  (zweimal gesehen, deshalb angehalten). Der Erkenner meldet "bereit", lädt das Sprachmodell aber noch (einmal gemessen:
-  20 s) und schließt nach 5 s das Mikrofon, Grund dafür unklar. Belege in docs/geraetetest.md, Runde 3. Der Nutzer
-  hat sich für den eigenen Tonpuffer entschieden, umgesetzt. Erledigt, sobald die Neustart-Probe in Runde 4 besteht.
+Nichts. (Neustart-Problem aus Einheit 7 behoben, siehe docs/geraetetest.md, Runde 3 und 4.)
 
 ## Archiv (Plaene abgeschlossener Vertraege)
 <!-- Ausserhalb von "## Plan", damit die Harness alte abgehakte Einheiten nicht als Haltepunkt des
