@@ -93,4 +93,13 @@ So läuft die Probe erneut (nie `connectedAndroidTest`, das löscht die App samt
 ## Runde 4
 
 Der Umbau ersetzt den Aufnahmeweg. Kachel, Sperrbildschirm und Flugmodus sind deshalb noch einmal zu prüfen, jetzt mit
-echtem Mikrofon, danach der Neustart. Noch offen.
+echtem Mikrofon, danach der Neustart.
+
+| Probe | Ergebnis | Beleg |
+|---|---|---|
+| Kachel im Flugmodus, entsperrt | bestanden, ein Wort fehlt | Flugmodus alle 2 s abgefragt: an von 23:17:56 bis 23:18:15. Kachel 23:17:57, Mikrofon nach 266 ms bereit, ohne weiteren Tipp um 23:18:11 gespeichert, Liste öffnet sich. Vorgegeben war "Test zwölf Flugmodus", gespeichert ist "12. Flugmodus!". |
+| Kachel bei gesperrtem Handy | bestanden | 23:18:30 über der Sperre, "Test 13 gesperrt" um 23:18:40 gespeichert, Liste nicht geöffnet. |
+| Neustart | noch offen | |
+
+Zum fehlenden "Test": Ob es gesprochen wurde, ist nicht belegt. Mit der Computerstimme kam derselbe Satz sechsmal von sechs
+vollständig an (0,2 s und 3 s Stille davor, `SpeechOnDeviceProbe.erstesWort`, 23:19 bis 23:20).

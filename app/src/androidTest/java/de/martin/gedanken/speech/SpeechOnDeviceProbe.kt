@@ -78,6 +78,19 @@ class SpeechOnDeviceProbe {
         )
     }
 
+    /** Am Pixel fehlte einmal das erste Wort: "Test zwölf Flugmodus" wurde zu "12. Flugmodus!". */
+    @Test
+    fun erstesWort() {
+        repeat(3) {
+            listOf("anfang0.wav", "anfang3.wav").forEach { file ->
+                val flow = flow(file, file)
+                onMain { flow.start() }
+                await(flow)
+            }
+        }
+        assertTrue("$saved", saved.all { it.startsWith("Test") })
+    }
+
     /** Nach 40 s Ruhe ist der Erkenner entladen und braucht gut 1 s. So lange steht noch kein Wort da. */
     @Test
     fun verlassenBevorTextDaIst() {
