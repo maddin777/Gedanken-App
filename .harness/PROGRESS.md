@@ -6,7 +6,8 @@
 ## Aktuell
 Vertrag ist seit 29.12.2026 `aktiv`. Einheiten 1 bis 7 sind fertig, der Gerätetest ist bestanden (docs/geraetetest.md). Die App
 nimmt selbst auf (`BufferedSpeechInput`), speichert selbst, zeigt die Liste und hat eine Kachel. Sie ist auf dem Pixel
-installiert. Einheit 8 läuft: README steht, notierte Schwächen sind behoben, es fehlt die letzte Prüfung.
+installiert. Einheit 8 läuft: README steht, notierte Schwächen sind behoben, Prüfer-Urteil BESTANDEN (4c4e795).
+Es fehlt nur die kurze Probe mit echtem Mikrofon am endgültigen Stand, danach Vertrag schließen.
 Nach gewollten Änderungen am Aussehen Soll-Bilder neu aufnehmen (`gradlew testDebugUnitTest -PneueBilder`) und ansehen.
 In der Datenbank auf dem Handy stehen schon echte Einträge des Nutzers: nur mit `adb install -r` aktualisieren, nie
 deinstallieren oder App-Daten löschen.
@@ -71,6 +72,11 @@ Fehlersuche am Gerät: `adb logcat -s Gedanken` mitlaufen lassen (Abläufe ohne 
   sah, bleibt als "Aufnahme nicht erkannt" stehen. Gegenproben, alle rot: unverändert trotzdem geschrieben, kein eigener
   Eintrag, doppeltes Speichern, Lesefehler löscht, Meldung ungesehen, Eintrag trotz getipptem Text, Mikrofonausfall als
   "nichts gehört", Tippfeld bleibt leer, Text nur im unsichtbaren Bildschirm.
+- 30.12.2026: Dritte Prüfung (4c4e795): BESTANDEN, stille Fehler 0 hoch, 1 mittel, 1 niedrig. Nicht mehr nebenbei behoben,
+  der Nutzer entscheidet: (a, mittel) Scheitert die Aufnahme, bevor das Mikrofon Ton liefert, und geht der Bildschirm aus,
+  bleibt kein Eintrag. (b) Scheitert die Erkennung, nachdem der vorläufige Eintrag abgehakt oder geändert wurde, entsteht
+  ein überflüssiger Eintrag "Aufnahme nicht erkannt", ebenso nach einem kurzen App-Wechsel bei stehender Meldung und beim
+  "Zurück" von der Meldung. (c) Was in den Millisekunden während "Speichern" noch getippt wird, kann fehlen.
 - 30.12.2026: Bekannt und offen gelassen, der Nutzer entscheidet: (1) Meldet der Erkenner "nichts gehört", verschwindet der
   vorläufige Eintrag, auch bei undeutlicher Sprache. Sonst bliebe bei jedem Öffnen ohne Sprechen ein leerer Eintrag. (2) Bricht
   der Erkenner nach Teiltext ab, steht ein halber Satz ohne Hinweis da. (3) Der Hinweis bei gescheiterter Textänderung
