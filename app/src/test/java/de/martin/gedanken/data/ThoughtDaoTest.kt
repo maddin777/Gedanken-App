@@ -2,10 +2,12 @@ package de.martin.gedanken.data
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import de.martin.gedanken.R
 import java.time.Instant
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
@@ -46,6 +48,41 @@ class ThoughtDaoTest {
         open()
 
         assertEquals(listOf(Thought(id, "Müll rausbringen", nine)), dao.observeOpen().first())
+    }
+
+    @Test
+    fun `eine beschädigte Datei wird beiseitegelegt statt gelöscht, und die App sagt es`() = runTest {
+        dao.insert(Thought(text = "Müll rausbringen", createdAt = nine))
+        database.close()
+        val file = context.getDatabasePath("gedanken.db")
+        val damaged = "kaputt ".repeat(2_000).toByteArray()
+        file.writeBytes(damaged)
+        open()
+
+        assertEquals(listOf(context.getString(R.string.list_damaged)), openTexts())
+        val kept = file.parentFile!!.listFiles()!!.single { "beschaedigt" in it.name && it.length() > 0 }
+        assertArrayEquals(damaged, kept.readBytes())
+        dao.insert(Thought(text = "geht weiter", createdAt = ten))
+        database.close()
+        open()
+        assertEquals("der Hinweis kommt nur einmal", 2, openTexts().size)
+    }
+
+    @Test
+    fun `eine neue Datenbank enthält keinen Hinweis und Ergänzen trifft nur den unveränderten Eintrag`() = runTest {
+        val id = dao.insert(Thought(text = "vorläufig", createdAt = nine))
+        assertEquals(0, dao.completeText(id, "anderer Stand", "fertig"))
+        assertEquals(1, dao.completeText(id, "vorläufig", "fertig"))
+        assertEquals(0, dao.discard(id, "vorläufig"))
+        assertEquals(listOf("fertig"), openTexts())
+
+        val done = dao.insert(Thought(text = "vorläufig", createdAt = ten))
+        dao.markDone(done, eleven)
+        assertEquals("abgehakt bleibt abgehakt", 0, dao.completeText(done, "vorläufig", "fertig"))
+
+        val empty = dao.insert(Thought(text = "vorläufig", createdAt = eleven))
+        assertEquals(1, dao.discard(empty, "vorläufig"))
+        assertEquals(listOf("fertig"), openTexts())
     }
 
     @Test

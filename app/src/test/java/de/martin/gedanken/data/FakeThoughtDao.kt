@@ -23,14 +23,23 @@ class FakeThoughtDao(vararg start: Thought) : ThoughtDao {
     }
 
     override suspend fun updateText(id: Long, text: String) = change(id) { it.copy(text = text) }
+    override suspend fun completeText(id: Long, provisional: String, text: String) =
+        change(id, { it.text == provisional && it.doneAt == null }) { it.copy(text = text) }
+
+    override suspend fun discard(id: Long, provisional: String): Int {
+        val hits = change(id, { it.text == provisional }) { it }
+        if (hits > 0) all.value = all.value.filter { it.id != id }
+        return hits
+    }
+
     override suspend fun markDone(id: Long, doneAt: Instant) = change(id) { it.copy(doneAt = doneAt) }
     override suspend fun restore(id: Long) = change(id) { it.copy(doneAt = null) }
     override fun observeOpen(): Flow<List<Thought>> = all.map { list -> list.filter { it.doneAt == null } }
 
-    private fun change(id: Long, edit: (Thought) -> Thought): Int {
+    private fun change(id: Long, matches: (Thought) -> Boolean = { true }, edit: (Thought) -> Thought): Int {
         error?.let { throw it }
-        val hits = all.value.count { it.id == id }
-        all.value = all.value.map { if (it.id == id) edit(it) else it }
+        val hits = all.value.count { it.id == id && matches(it) }
+        all.value = all.value.map { if (it.id == id && matches(it)) edit(it) else it }
         return hits
     }
 }

@@ -2,11 +2,14 @@ package de.martin.gedanken.speech
 
 import de.martin.gedanken.speech.SpeechEvent.CaughtUp
 import de.martin.gedanken.speech.SpeechEvent.Failed
+import de.martin.gedanken.speech.SpeechEvent.FellBehind
 import de.martin.gedanken.speech.SpeechEvent.Finished
+import de.martin.gedanken.speech.SpeechEvent.MicLost
 import de.martin.gedanken.speech.SpeechEvent.Partial
 import de.martin.gedanken.speech.SpeechEvent.Ready
 import de.martin.gedanken.speech.SpeechEvent.Segment
 import java.io.ByteArrayOutputStream
+import java.io.IOException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -83,11 +86,14 @@ class BufferedSpeechInputTest {
         }
 
         var missing = false
+        var noPipe = false
+        var destroyed = 0
         val sessions = mutableListOf<Session>()
         var active: Session? = null
 
         override fun start(onLevel: () -> Unit, onEvent: (SpeechEvent) -> Unit): AudioSink? {
             if (missing) return null
+            if (noPipe) throw IOException()
             check(active == null) { "Zwei Sitzungen zugleich" }
             return Session(onLevel, onEvent).also {
                 sessions += it
@@ -97,6 +103,7 @@ class BufferedSpeechInputTest {
 
         override fun destroy() {
             active = null
+            destroyed++
         }
 
         override fun loadModel(onResult: (ModelLoad) -> Unit) = Unit
@@ -326,19 +333,81 @@ class BufferedSpeechInputTest {
         assertEquals(null, s.recognizer.active)
     }
 
+    /** Beides sieht von außen gleich aus: Der Rest des Tons käme nie an. */
+    private val breakdowns = mapOf<String, (FakeRecognizer.Session) -> Unit>(
+        "nimmt nichts mehr an" to { it.gone = true },
+        "beendet sich vorzeitig" to { it.emit(Finished) },
+        "will nichts gehört haben" to { it.emit(Failed(SpeechFailure.NOTHING_HEARD)) },
+    )
+
     @Test
-    fun `nimmt der Erkenner nichts mehr an, endet die Aufnahme trotzdem sauber`() = runTest {
-        val s = Setup(this)
+    fun `steigt der Erkenner vor dem ersten Text aus, bekommt er allen Ton noch einmal`() = runTest {
+        breakdowns.forEach { (name, happens) ->
+            val s = Setup(this)
+            s.start()
+            pass(100)
+            s.session.load()
+            pass(1_000)
+            happens(s.session)
+            pass(1_000)
+            assertEquals(name, 2, s.recognizer.sessions.size)
+            assertEquals(name, listOf(Ready, CaughtUp, FellBehind), s.events)
+            s.session.load()
+            pass(5_000)
+            s.input.stop()
+            pass(1_000)
+            assertComplete(s.mic.delivered, s.session)
+            assertEquals(name, listOf(Ready, CaughtUp, FellBehind, CaughtUp, CaughtUp), s.events)
+            s.input.cancel()
+        }
+    }
+
+    @Test
+    fun `steigt der Erkenner nach dem ersten Text aus, wird es sofort gemeldet`() = runTest {
+        breakdowns.forEach { (name, happens) ->
+            val s = Setup(this)
+            s.start()
+            pass(100)
+            s.session.load()
+            s.session.emit(Partial("Milch"))
+            pass(100)
+            happens(s.session)
+            pass(100)
+            assertEquals(name, Failed(SpeechFailure.OTHER), s.events.last())
+            assertEquals("$name: das Mikrofon ist zu", 0, s.mic.open)
+        }
+    }
+
+    @Test
+    fun `nichts gehört zählt nur, wenn der Erkenner den ganzen Ton verarbeitet hat`() = runTest {
+        val worked = Setup(this)
+        worked.start()
+        pass(500)
+        worked.session.load()
+        worked.input.stop()
+        pass(500)
+        worked.session.emit(Finished)
+        assertEquals(Finished, worked.events.last())
+
+        val idle = Setup(this)
+        idle.start()
+        pass(500)
+        idle.input.stop()
+        repeat(2) {
+            pass(500)
+            idle.session.emit(Finished)
+        }
+        assertEquals(listOf(Ready, Failed(SpeechFailure.OTHER)), idle.events)
+    }
+
+    @Test
+    fun `entsteht kein Tonstrom, wird es gemeldet und der Erkenner freigegeben`() = runTest {
+        val s = Setup(this).apply { recognizer.noPipe = true }
         s.start()
         pass(100)
-        s.session.load()
-        pass(100)
-        s.session.gone = true
-        pass(1_000)
-        s.input.stop()
-        pass(100)
-        assertEquals(listOf(Ready, CaughtUp, CaughtUp), s.events)
-        s.input.cancel()
+        assertEquals(Failed(SpeechFailure.OTHER), s.events.last())
+        assertEquals(1, s.recognizer.destroyed)
+        assertEquals(0, s.mic.open)
     }
 
     @Test
@@ -365,6 +434,8 @@ class BufferedSpeechInputTest {
         s.start()
         pass(3_000)
         s.mic.failing = true
+        pass(100)
+        assertEquals(listOf(Ready, MicLost), s.events)
         s.session.load()
         pass(2_000)
         assertTrue(s.session.closed)

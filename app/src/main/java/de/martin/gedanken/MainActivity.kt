@@ -7,6 +7,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import de.martin.gedanken.capture.CaptureFlow
@@ -14,6 +17,8 @@ import de.martin.gedanken.capture.MicStarter
 import de.martin.gedanken.list.ListModel
 import de.martin.gedanken.ui.GedankenScreen
 import de.martin.gedanken.ui.GedankenTheme
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
 
@@ -36,6 +41,15 @@ class MainActivity : ComponentActivity() {
         startRequested = savedInstanceState == null && !fromHistory && intent.action == Intent.ACTION_MAIN
         setContent {
             GedankenTheme { GedankenScreen(flow, list, onRecord = { mic.start(byButton = true) }) }
+        }
+        val rescued = (application as GedankenApp).rescued
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                // Bei jedem Wechsel neu versuchen, bis der Bildschirm frei ist.
+                combine(rescued, flow.state) { text, _ -> text }.collect { text ->
+                    if (text.isNotEmpty() && flow.showRescued(text)) rescued.value = ""
+                }
+            }
         }
     }
 

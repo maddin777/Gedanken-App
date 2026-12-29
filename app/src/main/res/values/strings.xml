@@ -12,7 +12,7 @@
     <string name="capture_type_hint">Gedanke aufschreiben</string>
     <string name="capture_save">Speichern</string>
     <string name="capture_saved">Gespeichert</string>
-    <string name="capture_lost">Aufnahme nicht erkannt</string>
+    <string name="capture_no_text">Aufnahme noch ohne Text</string>
     <string name="capture_speak">Sprechen</string>
     <string name="capture_allow_mic">Mikrofon erlauben</string>
     <string name="capture_load_model">Sprachmodell laden</string>
@@ -25,6 +25,7 @@
     <string name="list_cancel">Abbrechen</string>
     <string name="list_done">Erledigt</string>
     <string name="list_undo">Rückgängig</string>
+    <string name="list_damaged">Die alte Liste war beschädigt. Sie liegt gesichert auf dem Handy.</string>
     <string name="list_failed">Das hat nicht geklappt. Es wurde nichts geändert.</string>
 
     <string name="problem_nothing_heard">Ich habe nichts verstanden.</string>

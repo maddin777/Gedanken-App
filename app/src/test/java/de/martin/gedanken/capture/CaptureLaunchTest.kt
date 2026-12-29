@@ -171,9 +171,7 @@ class CaptureLaunchTest {
         speak("halber Satz")
         capture.pause().stop()
         wait()
-        assertFalse("erst fertig speichern", capture.get().isFinishing)
-        finishUnseen()
-        assertEquals(listOf("geheimer Eintrag", "halber Satz"), texts)
+        assertEquals("sofort, falls Android die App beendet", listOf("geheimer Eintrag", "halber Satz"), texts)
         assertTrue(listening.isEmpty())
         assertTrue(capture.get().isFinishing)
     }
@@ -187,12 +185,13 @@ class CaptureLaunchTest {
         capture.pause().stop()
         wait()
         assertFalse(speech.micOpen)
-        assertFalse(capture.get().isFinishing)
+        assertTrue(capture.get().isFinishing)
+        assertEquals(listOf("geheimer Eintrag", "Aufnahme noch ohne Text"), texts)
+        capture.destroy()
         speech.emit(SpeechEvent.Segment("schnell"))
         speech.emit(SpeechEvent.Finished)
         wait()
         assertEquals(listOf("geheimer Eintrag", "schnell"), texts)
-        assertTrue(capture.get().isFinishing)
     }
 
     @Test
@@ -201,11 +200,10 @@ class CaptureLaunchTest {
         listening.single().emit(SpeechEvent.Ready)
         compose.runOnUiThread { capture.get().onBackPressedDispatcher.onBackPressed() }
         wait()
-        assertFalse(capture.get().isFinishing)
+        assertTrue(capture.get().isFinishing)
         unfinished.single().emit(SpeechEvent.Segment("noch gesagt"))
         finishUnseen()
         assertEquals(listOf("geheimer Eintrag", "noch gesagt"), texts)
-        assertTrue(capture.get().isFinishing)
     }
 
     @Test
@@ -225,14 +223,45 @@ class CaptureLaunchTest {
         val capture = openByTile()
         speak("wichtig")
         app.dao.error = IllegalStateException("Speicher voll")
-        capture.pause().stop()
-        finishUnseen()
+        listening.single().emit(SpeechEvent.Finished)
+        wait()
         assertFalse(capture.get().isFinishing)
 
         app.dao.error = null
-        capture.restart().start().resume()
         compose.onNodeWithText("Speichern").performClick()
         assertEquals(listOf("geheimer Eintrag", "wichtig"), texts)
+    }
+
+    @Test
+    fun `scheitert das Speichern nach dem Weglegen, zeigt die App den Text wieder`() {
+        keyguard.setKeyguardLocked(true)
+        val capture = openByTile()
+        speak("wichtig")
+        app.dao.error = IllegalStateException("Speicher voll")
+        capture.pause().stop().destroy()
+        finishUnseen()
+        assertEquals("wichtig", app.rescued.value)
+
+        openByIcon()
+        compose.onNodeWithText("wichtig").assertIsDisplayed()
+        app.dao.error = null
+        compose.onNodeWithText("Speichern").performClick()
+        assertEquals(listOf("geheimer Eintrag", "wichtig"), texts)
+        assertEquals("", app.rescued.value)
+    }
+
+    @Test
+    fun `scheitert das Speichern des Entwurfs beim Schließen, behält ihn die App`() {
+        val capture = openByTile()
+        compose.onNodeWithText("Tippen").performClick()
+        compose.onNode(hasSetTextAction()).performTextInput("Entwurf")
+        app.dao.error = IllegalStateException("Speicher voll")
+        capture.pause().stop()
+        wait()
+        assertEquals("noch steht er auf dem Bildschirm", "", app.rescued.value)
+        capture.destroy()
+        wait()
+        assertEquals("Entwurf", app.rescued.value)
     }
 
     @Test

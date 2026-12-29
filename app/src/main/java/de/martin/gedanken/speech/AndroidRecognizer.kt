@@ -14,6 +14,7 @@ import android.system.ErrnoException
 import android.system.Os
 import android.system.OsConstants
 import android.util.Log
+import java.io.IOException
 
 /**
  * Erkennung auf dem Gerät, geprüft in docs/sprachprobe.md. Ins Android-Protokoll kommen nur Abläufe und
@@ -30,9 +31,10 @@ class AndroidRecognizer(private val context: Context) : Recognizer {
         recognizer = created
         val (read, write) = ParcelFileDescriptor.createPipe()
         readEnd = read
+        val sink = PipeSink(write)
         created.setRecognitionListener(Listener(onReady = ::closeReadEnd, onLevel, onEvent))
         created.startListening(recognizeIntent().withAudioFrom(read))
-        return PipeSink(write)
+        return sink
     }
 
     override fun destroy() {
@@ -93,13 +95,18 @@ class AndroidRecognizer(private val context: Context) : Recognizer {
     /** Schreibt, ohne je zu warten: Ein ladender Erkenner liest lange nicht. */
     private class PipeSink(private val write: ParcelFileDescriptor) : AudioSink {
         init {
-            Os.fcntlInt(write.fileDescriptor, OsConstants.F_SETFL, OsConstants.O_NONBLOCK)
+            try {
+                Os.fcntlInt(write.fileDescriptor, OsConstants.F_SETFL, OsConstants.O_NONBLOCK)
+            } catch (e: ErrnoException) {
+                write.close()
+                throw IOException(e)
+            }
         }
 
         override fun write(bytes: ByteArray, offset: Int, count: Int): Int = try {
             Os.write(write.fileDescriptor, bytes, offset, count)
         } catch (e: ErrnoException) {
-            if (e.errno == OsConstants.EAGAIN) 0 else -1
+            if (e.errno == OsConstants.EAGAIN) 0 else -e.errno
         }
 
         override fun close() = write.close()

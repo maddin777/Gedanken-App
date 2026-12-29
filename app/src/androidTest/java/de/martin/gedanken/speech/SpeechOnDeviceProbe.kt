@@ -5,11 +5,16 @@ import android.util.Log
 import androidx.test.platform.app.InstrumentationRegistry
 import de.martin.gedanken.capture.CaptureFlow
 import de.martin.gedanken.capture.CaptureState
+import de.martin.gedanken.data.Thought
+import de.martin.gedanken.data.ThoughtDao
+import java.time.Instant
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.emptyFlow
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -25,11 +30,40 @@ class SpeechOnDeviceProbe {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val turn = RecognizerTurn()
-    private val saved = CopyOnWriteArrayList<String>()
+    private val dao = MemoryDao()
+    private val saved get() = dao.all.map { it.text }
+    private val running = AtomicInteger()
 
-    /** Spielt die Datei in Echtzeit ab, danach Stille. */
+    /** Nur im Arbeitsspeicher, damit die Probe nichts in die echte Liste schreibt. */
+    private class MemoryDao : ThoughtDao {
+        val all = CopyOnWriteArrayList<Thought>()
+
+        override suspend fun insert(thought: Thought): Long {
+            val id = all.size + 1L
+            all += thought.copy(id = id)
+            return id
+        }
+
+        override suspend fun completeText(id: Long, provisional: String, text: String): Int {
+            val index = all.indexOfFirst { it.id == id && it.text == provisional }
+            if (index >= 0) all[index] = all[index].copy(text = text)
+            return if (index >= 0) 1 else 0
+        }
+
+        override suspend fun discard(id: Long, provisional: String) =
+            if (all.removeIf { it.id == id && it.text == provisional }) 1 else 0
+
+        override suspend fun updateText(id: Long, text: String) = 0
+        override suspend fun markDone(id: Long, doneAt: Instant) = 0
+        override suspend fun restore(id: Long) = 0
+        override fun observeOpen() = emptyFlow<List<Thought>>()
+    }
+
+    /** Spielt die Datei in Echtzeit ab, danach Stille. Ohne Datei von Anfang an Stille. */
     private inner class FileMicrophone(file: String) : Microphone {
-        private val sound = instrumentation.context.assets.open(file).use { it.readBytes() }.drop(44).toByteArray()
+        private val sound = if (file.isEmpty()) ByteArray(0) else {
+            instrumentation.context.assets.open(file).use { it.readBytes() }.drop(44).toByteArray()
+        }
 
         override fun open() = object : OpenMicrophone {
             private val openedAt = SystemClock.elapsedRealtime()
@@ -48,24 +82,29 @@ class SpeechOnDeviceProbe {
     }
 
     private fun flow(name: String, file: String): CaptureFlow {
-        fun log(text: String) = Log.i("Probe", "$name: $text")
+        fun log(text: String) {
+            Log.i("Probe", "$name: $text")
+            if (text == "Aufnahme beginnt") running.incrementAndGet()
+            if (text.startsWith("Aufnahme zu Ende")) running.decrementAndGet()
+        }
         fun input(): SpeechInput {
             val recognizer = AndroidRecognizer(instrumentation.targetContext)
             return BufferedSpeechInput(FileMicrophone(file), recognizer, turn, scope, SystemClock::elapsedRealtime, ::log)
         }
-        return CaptureFlow(::input, { log("SPEICHERT ${it.text}"); saved += it.text }, scope, "NICHT ERKANNT", log = ::log)
+        return CaptureFlow(::input, dao, scope, "OHNE TEXT", { log("GERETTET $it") }, log = ::log)
     }
 
     private fun onMain(action: () -> Unit) = instrumentation.runOnMainSync(action)
 
-    private fun await(vararg flows: CaptureFlow) {
+    /** Wartet, bis alle Aufnahmen zu Ende erkannt sind, auch die verlassenen. */
+    private fun await() {
         val end = SystemClock.elapsedRealtime() + 80_000
-        fun busy(flow: CaptureFlow) = flow.unfinished.value > 0 ||
-            flow.state.value !is CaptureState.Idle && flow.state.value !is CaptureState.Saved
-        while (flows.any(::busy)) {
-            assertTrue("Nicht gespeichert: ${flows.map { it.state.value }}", SystemClock.elapsedRealtime() < end)
+        while (running.get() > 0) {
+            assertTrue("Nicht fertig: $saved", SystemClock.elapsedRealtime() < end)
             Thread.sleep(50)
         }
+        instrumentation.waitForIdleSync()
+        Log.i("Probe", "In der Liste: $saved")
     }
 
     @After
@@ -75,10 +114,10 @@ class SpeechOnDeviceProbe {
     fun pauseImSatz() {
         val flow = flow("Pause", "pause.wav")
         onMain { flow.start() }
-        await(flow)
+        await()
         assertEquals(
             listOf("Morgen muss ich die Winterreifen aufziehen lassen. Und danach noch das Paket bei der Post abholen."),
-            saved.toList(),
+            saved,
         )
     }
 
@@ -89,7 +128,7 @@ class SpeechOnDeviceProbe {
             listOf("anfang0.wav", "anfang3.wav").forEach { file ->
                 val flow = flow(file, file)
                 onMain { flow.start() }
-                await(flow)
+                await()
             }
         }
         assertTrue("$saved", saved.all { it.startsWith("Test") })
@@ -106,7 +145,8 @@ class SpeechOnDeviceProbe {
             assertEquals("", (flow.state.value as CaptureState.Listening).text)
             flow.leave()
         }
-        await(flow)
+        assertEquals("steht sofort da", listOf("OHNE TEXT"), saved)
+        await()
         assertTrue("$saved", saved.single().startsWith("Milch"))
     }
 
@@ -123,8 +163,21 @@ class SpeechOnDeviceProbe {
             first.leave()
             second.start()
         }
-        await(first, second)
+        await()
         assertTrue("$saved", saved[0].startsWith("Milch"))
         assertTrue("$saved", saved[1].startsWith("Morgen muss ich die Winterreifen"))
+    }
+
+    /** App geöffnet und gleich wieder zu, ohne zu sprechen: Der vorläufige Eintrag muss wieder verschwinden. */
+    @Test
+    fun stilleVerlassen() {
+        listOf(500L, 3_000L).forEach { time ->
+            val flow = flow("Stille $time ms", "")
+            onMain { flow.start() }
+            Thread.sleep(time)
+            onMain { flow.leave() }
+            await()
+        }
+        assertEquals(emptyList<String>(), saved)
     }
 }

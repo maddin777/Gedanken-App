@@ -86,8 +86,10 @@ Auf 0,2 s Ton allein meldete sich der entladene Erkenner 60 s lang nicht. Der St
 Gibt der Erkenner auf, bevor er gearbeitet hat, bekommt er den ganzen Ton ein zweites Mal. Das ist nur mit der Attrappe
 geprüft, am Pixel trat es mit dem neuen Weg bisher nicht auf.
 
-In Einheit 8 kam dazu, dass eine verlassene Aufnahme im Hintergrund fertig erkannt wird, während der Bildschirm schon frei
-ist. Die drei Proben sind damit wiederholt und bestanden (23:31 bis 23:33). Mit echtem Mikrofon ist dieser Stand noch nicht
+In Einheit 8 kam dazu, dass eine verlassene Aufnahme sofort als vorläufiger Eintrag in der Liste steht und im Hintergrund
+fertig erkannt wird. Proben mit diesem Stand (29.12.2026, 23:51 bis 23:58), alle bestanden: Pause im Satz, zwei Aufnahmen
+überschneiden sich, verlassen bevor Text da ist, dazu neu `stilleVerlassen` (nichts gesagt und nach 0,5 oder 3 s verlassen,
+der vorläufige Eintrag verschwindet wieder). Mit echtem Mikrofon ist dieser Stand noch nicht
 geprüft, der Aufnahmeweg selbst ist unverändert.
 
 So läuft die Probe erneut (nie `connectedAndroidTest`, das löscht die App samt Einträgen):

@@ -12,10 +12,10 @@ import de.martin.gedanken.speech.BufferedSpeechInput
 import de.martin.gedanken.speech.PhoneMicrophone
 import de.martin.gedanken.speech.RecognizerTurn
 import de.martin.gedanken.speech.SpeechInput
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
 
 /** Hält, was länger lebt als ein Bildschirm. Abhängigkeiten werden von Hand übergeben. */
 open class GedankenApp : Application() {
@@ -38,6 +38,16 @@ open class GedankenApp : Application() {
         log = { Log.i("Gedanken", it) },
     )
 
+    /**
+     * Text, der sich im Hintergrund nicht speichern ließ. Nur die App zeigt ihn, nie der Aufnahme-Bildschirm der Kachel,
+     * denn der liegt über der Sperre.
+     */
+    val rescued = MutableStateFlow("")
+
+    private fun rescue(text: String) {
+        rescued.value = listOf(rescued.value, text).filter { it.isNotEmpty() }.joinToString("\n")
+    }
+
     private var recording: CaptureFlow? = null
 
     /**
@@ -52,18 +62,10 @@ open class GedankenApp : Application() {
 
     fun captureFlow() = CaptureFlow(
         newSpeech = ::speechInput,
-        save = { thought ->
-            try {
-                thoughts().insert(thought)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.e("Gedanken", "Speichern gescheitert", e)
-                throw e
-            }
-        },
+        thoughts = thoughts(),
         scope = scope,
-        lostText = getString(R.string.capture_lost),
+        noText = getString(R.string.capture_no_text),
+        rescue = ::rescue,
         log = { Log.i("Gedanken", it) },
     )
 

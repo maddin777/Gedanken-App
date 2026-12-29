@@ -16,8 +16,9 @@ Erkennung im Arbeitsspeicher und nie in einer Datei.
 | Text korrigieren | Eintrag antippen. |
 
 - **Gesperrtes Handy:** Die Kachel nimmt auch dann auf. Die Liste bleibt dabei verborgen.
-- **Mittendrin weg:** Wer die App verlässt oder auf "Zurück" tippt, verliert nichts. Das Gesprochene wird im Hintergrund
-  fertig erkannt und gespeichert. Scheitert das, steht "Aufnahme nicht erkannt" in der Liste.
+- **Mittendrin weg:** Wer die App verlässt oder auf "Zurück" tippt, findet sofort einen Eintrag in der Liste. Solange noch
+  kein Wort erkannt ist, heißt er "Aufnahme noch ohne Text", kurz darauf steht dort der Text. Bleibt er so stehen, hat die
+  Erkennung nicht geklappt, oder Android hat die App vorher beendet. Der Ton ist dann weg, aber Datum und Uhrzeit nicht.
 - **Nach einem Neustart:** Das Handy einmal entsperren, vorher geht die Kachel nicht. Die Spracherkennung lädt danach gut
   20 Sekunden. Sprechen geht trotzdem sofort, sobald "Ich höre zu" dasteht. Der Text kommt später.
 

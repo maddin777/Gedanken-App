@@ -6,6 +6,7 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverter
 import androidx.room.TypeConverters
+import de.martin.gedanken.R
 import java.time.Instant
 
 @Database(entities = [Thought::class], version = 1)
@@ -16,10 +17,12 @@ abstract class ThoughtDatabase : RoomDatabase() {
     companion object {
         /**
          * Bewusst ohne fallbackToDestructiveMigration: Fehlt später eine Migration, soll die App laut scheitern
-         * und nicht still alle Gedanken löschen.
+         * und nicht still alle Gedanken löschen. Aus demselben Grund [KeepDamagedFile].
          */
         fun open(context: Context): ThoughtDatabase =
-            Room.databaseBuilder(context.applicationContext, ThoughtDatabase::class.java, "gedanken.db").build()
+            Room.databaseBuilder(context.applicationContext, ThoughtDatabase::class.java, "gedanken.db")
+                .openHelperFactory(KeepDamagedFile(context.getString(R.string.list_damaged)))
+                .build()
     }
 }
 

@@ -1,5 +1,6 @@
 package de.martin.gedanken.speech
 
+import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -22,7 +23,7 @@ interface OpenMicrophone {
 interface Recognizer {
     /**
      * Beginnt eine Sitzung. [onLevel] kommt, sobald und solange der Erkenner Ton verarbeitet. Null, wenn es keinen gibt.
-     * Die Sitzung endet, wenn der Tonstrom geschlossen wird.
+     * Die Sitzung endet, wenn der Tonstrom geschlossen wird. Wirft [IOException], wenn es keinen Tonstrom gibt.
      */
     fun start(onLevel: () -> Unit, onEvent: (SpeechEvent) -> Unit): AudioSink?
 
@@ -33,7 +34,7 @@ interface Recognizer {
 }
 
 interface AudioSink {
-    /** Nimmt so viel, wie gerade Platz hat, ohne zu warten. Negativ, wenn der Erkenner nichts mehr annimmt. */
+    /** Nimmt so viel, wie gerade Platz hat, ohne zu warten. Negative Fehlernummer, wenn der Erkenner nichts mehr annimmt. */
     fun write(bytes: ByteArray, offset: Int, count: Int): Int
     fun close()
 }
@@ -163,7 +164,7 @@ class BufferedSpeechInput(
                     log("Mikrofon bricht ab: Fehler $count")
                     mic?.close()
                     mic = null
-                    if (!heard) finish(SpeechEvent.Failed(SpeechFailure.OTHER))
+                    if (heard) onEvent(SpeechEvent.MicLost) else finish(SpeechEvent.Failed(SpeechFailure.OTHER))
                     return
                 }
                 if (count == 0) return
@@ -185,10 +186,16 @@ class BufferedSpeechInput(
             credit = LEAD * BYTES_PER_MILLI
             lastFeed = elapsedMillis()
             connectedAt = lastFeed
-            val opened = recognizer.start(
-                onLevel = { if (connection == own) onLevel() },
-                onEvent = { if (connection == own) onRecognizer(it) },
-            )
+            val opened = try {
+                recognizer.start(
+                    onLevel = { if (connection == own) onLevel() },
+                    onEvent = { if (connection == own) onRecognizer(it) },
+                )
+            } catch (e: IOException) {
+                log("Kein Tonstrom zum Erkenner: $e")
+                recognizer.destroy()
+                return finish(SpeechEvent.Failed(SpeechFailure.OTHER))
+            }
             if (opened == null) finish(SpeechEvent.Failed(SpeechFailure.NO_RECOGNIZER)) else sink = opened
         }
 
@@ -207,17 +214,20 @@ class BufferedSpeechInput(
 
         private fun reconnect() {
             disconnect()
+            working = false
             retryAt = elapsedMillis() + BUSY_PAUSE
+            val wasCaughtUp = caughtUpOpen || caughtUpClosed
             caughtUpOpen = false
             caughtUpClosed = false
+            if (wasCaughtUp) onEvent(SpeechEvent.FellBehind)
         }
 
         /**
-         * Gibt der Erkenner auf, bevor er überhaupt gearbeitet hat, bekommt er den ganzen Ton ein zweites Mal. So brach er
-         * am Pixel nach einem Neustart ab, ohne es zu melden.
+         * Gibt der Erkenner auf, bevor Text da ist, bekommt er den ganzen Ton ein zweites Mal. So brach er am Pixel nach
+         * einem Neustart ab, ohne es zu melden. Nach dem ersten Text ginge das nicht, er stünde sonst doppelt da.
          */
         private fun replay(reason: String): Boolean {
-            if (working || textSeen || replayed || !heard) return false
+            if (textSeen || replayed || !heard) return false
             replayed = true
             log("Noch einmal von vorn: $reason")
             reconnect()
@@ -231,16 +241,18 @@ class BufferedSpeechInput(
         private fun feed() {
             val open = sink ?: return
             val time = elapsedMillis()
-            if (time - connectedAt > NO_LEVEL_TIMEOUT && replay("kein Lebenszeichen")) return
+            if (!working && time - connectedAt > NO_LEVEL_TIMEOUT && replay("kein Lebenszeichen")) return
             if (handedOver) return
             val gained = (time - lastFeed) * BYTES_PER_MILLI
             lastFeed = time
             credit = minOf(credit + if (working) gained * CATCH_UP else gained / TRICKLE, LEAD * BYTES_PER_MILLI)
             val count = audio.sendTo(open, credit.toInt())
             if (count < 0) {
-                if (replay("nimmt keinen Ton mehr an")) return
-                log("Erkenner nimmt keinen Ton mehr an")
-                handedOver = true
+                val reason = "Erkenner nimmt keinen Ton mehr an, Fehler ${-count}"
+                if (!replay(reason)) {
+                    log(reason)
+                    finish(SpeechEvent.Failed(SpeechFailure.OTHER))
+                }
                 return
             }
             credit -= count
@@ -267,9 +279,13 @@ class BufferedSpeechInput(
             when (event) {
                 is SpeechEvent.Partial -> seen(event.text)
                 is SpeechEvent.Segment -> seen(event.text)
-                is SpeechEvent.Failed -> return if (!retry(event.failure)) finish(event) else Unit
-                SpeechEvent.Finished -> return if (!replay("beendet")) finish(event) else Unit
-                SpeechEvent.Ready, SpeechEvent.CaughtUp -> return
+                is SpeechEvent.Failed -> return when {
+                    event.failure == SpeechFailure.NOTHING_HEARD -> ended(event)
+                    !retry(event.failure) -> finish(event)
+                    else -> Unit
+                }
+                SpeechEvent.Finished -> return ended(event)
+                SpeechEvent.Ready, SpeechEvent.CaughtUp, SpeechEvent.FellBehind, SpeechEvent.MicLost -> return
             }
             onEvent(event)
         }
@@ -285,6 +301,13 @@ class BufferedSpeechInput(
             // Hier hilft kein zweiter Versuch.
             SpeechFailure.MIC_DENIED, SpeechFailure.MODEL_MISSING, SpeechFailure.NO_RECOGNIZER -> false
             SpeechFailure.NOTHING_HEARD, SpeechFailure.OTHER -> replay("$failure")
+        }
+
+        /** Der Erkenner sagt, er sei fertig. Das zählt nur, wenn er den ganzen Ton hatte und auch gearbeitet hat. */
+        private fun ended(event: SpeechEvent) {
+            if (working && handedOver) return finish(event)
+            if (replay("vorzeitig beendet")) return
+            finish(SpeechEvent.Failed(SpeechFailure.OTHER))
         }
 
         private fun seen(text: String) {

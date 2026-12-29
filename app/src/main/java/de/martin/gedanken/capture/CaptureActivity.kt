@@ -21,7 +21,6 @@ import de.martin.gedanken.ui.GedankenTheme
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
@@ -51,11 +50,7 @@ class CaptureActivity : ComponentActivity() {
         setContent {
             val state by flow.state.collectAsStateWithLifecycle()
             GedankenTheme {
-                BackHandler {
-                    flow.close()
-                    // Bleibt unsichtbar bestehen, bis alles gespeichert ist.
-                    if (flow.unfinished.value > 0) moveTaskToBack(true)
-                }
+                BackHandler(onBack = flow::close)
                 CaptureScreen(state, actions)
             }
         }
@@ -65,11 +60,7 @@ class CaptureActivity : ComponentActivity() {
             flow.state.collectLatest { state ->
                 when (state) {
                     is CaptureState.Saved -> onSaved()
-                    CaptureState.Idle -> if (wasBusy) {
-                        // Lässt sich der Rest nicht speichern, zeigt dieser Bildschirm den Text wieder an.
-                        flow.unfinished.first { it == 0 }
-                        finish()
-                    }
+                    CaptureState.Idle -> if (wasBusy) finish()
                     else -> wasBusy = true
                 }
             }

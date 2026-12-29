@@ -4,12 +4,14 @@ import de.martin.gedanken.capture.CaptureState.Idle
 import de.martin.gedanken.capture.CaptureState.Listening
 import de.martin.gedanken.capture.CaptureState.Saved
 import de.martin.gedanken.capture.CaptureState.Typing
-import de.martin.gedanken.data.Thought
+import de.martin.gedanken.data.FakeThoughtDao
 import de.martin.gedanken.speech.FakeSpeech
 import de.martin.gedanken.speech.ModelLoad
 import de.martin.gedanken.speech.SpeechEvent.CaughtUp
 import de.martin.gedanken.speech.SpeechEvent.Failed
+import de.martin.gedanken.speech.SpeechEvent.FellBehind
 import de.martin.gedanken.speech.SpeechEvent.Finished
+import de.martin.gedanken.speech.SpeechEvent.MicLost
 import de.martin.gedanken.speech.SpeechEvent.Partial
 import de.martin.gedanken.speech.SpeechEvent.Ready
 import de.martin.gedanken.speech.SpeechEvent.Segment
@@ -33,19 +35,18 @@ class CaptureFlowTest {
     /** Jede Aufnahme bekommt eine eigene Spracheingabe, [speech] ist die neueste. */
     private val speeches = mutableListOf<FakeSpeech>()
     private val speech get() = speeches.last()
-    private val saved = mutableListOf<Thought>()
+    private val dao = FakeThoughtDao()
+    private val saved get() = dao.all.value
+    private val rescued = mutableListOf<String>()
     private val logged = mutableListOf<String>()
-    private var saveError: Exception? = null
     private var time = Instant.parse("2026-12-29T22:59:58Z")
 
     private fun TestScope.flow() = CaptureFlow(
         newSpeech = { FakeSpeech().also { speeches += it } },
-        save = { thought ->
-            saveError?.let { throw it }
-            saved += thought
-        },
+        thoughts = dao,
         scope = this,
-        lostText = "nicht erkannt",
+        noText = "noch ohne Text",
+        rescue = { rescued += it },
         now = { time },
         log = { logged += it },
     )
@@ -111,7 +112,7 @@ class CaptureFlowTest {
     @Test
     fun `bricht die Aufnahme nach Teiltext ab, ist der Text gespeichert`() = runTest {
         SpeechFailure.entries.forEach { failure ->
-            saved.clear()
+            dao.all.value = emptyList()
             val flow = flow()
             flow.start()
             speech.emit(Ready)
@@ -135,6 +136,34 @@ class CaptureFlowTest {
         settle(flow)
 
         assertEquals(listOf("Pflanzen gießen"), texts())
+    }
+
+    @Test
+    fun `leere Ergebnisse mittendrin löschen nichts`() = runTest {
+        val flow = flow()
+        flow.start()
+        speech.emit(Ready)
+        speech.emit(Partial("Pflanzen"))
+        speech.emit(Partial(""))
+        assertEquals(Listening("Pflanzen", micReady = true), flow.state.value)
+        speech.emit(Segment(""))
+        speech.emit(Partial("gießen"))
+        speech.emit(Finished)
+        settle(flow)
+
+        assertEquals(listOf("Pflanzen gießen"), texts())
+    }
+
+    @Test
+    fun `fällt das Mikrofon aus, hört die App sichtbar auf und sichert das Gesprochene`() = runTest {
+        val flow = flow()
+        flow.start()
+        speech.emit(Ready)
+        speech.emit(MicLost)
+        assertEquals(Listening(micReady = true, finishing = true), flow.state.value)
+        speech.emit(Segment("bis hierher"))
+        speech.emit(Finished)
+        assertEquals(Saved("bis hierher"), settle(flow))
     }
 
     @Test
@@ -237,8 +266,35 @@ class CaptureFlowTest {
         advanceTimeBy(CaptureFlow.FIRST_WORD_TIMEOUT + 1.milliseconds)
         assertEquals(1, speech.stops)
         speech.emit(CaughtUp)
-        advanceTimeBy(CaptureFlow.ANSWER_TIMEOUT + 1.milliseconds)
+        speech.emit(Finished)
         assertEquals(Typing(problem = Problem.NOTHING_HEARD), settle(flow))
+    }
+
+    @Test
+    fun `antwortet der Erkenner nicht, heißt das nicht, dass niemand gesprochen hat`() = runTest {
+        val flow = flow()
+        flow.start()
+        speech.emit(Ready)
+        flow.finish()
+        speech.emit(CaughtUp)
+        advanceTimeBy(CaptureFlow.ANSWER_TIMEOUT + 1.milliseconds)
+        assertEquals(Typing(problem = Problem.RECORDING_FAILED), settle(flow))
+    }
+
+    @Test
+    fun `beginnt der Erkenner von vorn, bekommt er wieder die volle Zeit`() = runTest {
+        val flow = flow()
+        flow.start()
+        speech.emit(Ready)
+        flow.finish()
+        speech.emit(CaughtUp)
+        speech.emit(FellBehind)
+        advanceTimeBy(30.seconds)
+        assertTrue(speech.active)
+        speech.emit(Segment("zweiter Versuch"))
+        speech.emit(CaughtUp)
+        speech.emit(Finished)
+        assertEquals(Saved("zweiter Versuch"), settle(flow))
     }
 
     @Test
@@ -315,7 +371,7 @@ class CaptureFlowTest {
     // --- App verlassen ---
 
     @Test
-    fun `App verlassen schließt das Mikrofon und speichert auch das letzte Wort`() = runTest {
+    fun `App verlassen speichert den Text sofort und ergänzt das letzte Wort`() = runTest {
         val flow = flow()
         flow.start()
         speech.emit(Ready)
@@ -324,14 +380,14 @@ class CaptureFlowTest {
         flow.leave()
         assertEquals("der Bildschirm ist sofort frei", Idle, flow.state.value)
         assertFalse(speech.micOpen)
-        assertEquals(1, flow.unfinished.value)
+        settle(flow)
+        assertEquals("Android kann die App jederzeit beenden", listOf("Winterreifen"), texts())
 
         flow.leave()
         speech.emit(Segment("Winterreifen wechseln"))
         speech.emit(Finished)
         assertEquals(Idle, settle(flow))
         assertEquals(listOf("Winterreifen wechseln"), texts())
-        assertEquals(0, flow.unfinished.value)
         assertFalse(speech.active)
     }
 
@@ -359,6 +415,7 @@ class CaptureFlowTest {
         flow.leave()
         time = time.plusSeconds(20)
         advanceTimeBy(20.seconds)
+        assertEquals("bis dahin steht ein vorläufiger Eintrag da", listOf("noch ohne Text"), texts())
         assertTrue("die Erkennung läuft zu Ende", speech.active)
         speech.emit(Segment("Schnell gesagt"))
         speech.emit(Finished)
@@ -368,12 +425,12 @@ class CaptureFlowTest {
     }
 
     @Test
-    fun `App verlassen ohne ein Wort speichert nichts, eine gescheiterte Aufnahme steht dagegen in der Liste`() = runTest {
+    fun `App verlassen ohne ein Wort hinterlässt nichts`() = runTest {
         val flow = flow()
         flow.start()
         flow.leave()
         assertFalse("ohne offenes Mikrofon gibt es nichts zu erkennen", speech.active)
-        listOf(Finished, Failed(SpeechFailure.NOTHING_HEARD), Failed(SpeechFailure.MODEL_MISSING)).forEach {
+        listOf(Finished, Failed(SpeechFailure.NOTHING_HEARD)).forEach {
             flow.start()
             speech.emit(Ready)
             flow.leave()
@@ -381,14 +438,54 @@ class CaptureFlowTest {
             assertEquals(Idle, settle(flow))
         }
         assertTrue(saved.isEmpty())
+    }
 
+    @Test
+    fun `scheitert eine verlassene Aufnahme, bleibt ihr Eintrag stehen`() = runTest {
+        val failures = SpeechFailure.entries - SpeechFailure.NOTHING_HEARD
+        failures.forEach { failure ->
+            dao.all.value = emptyList()
+            val flow = flow()
+            flow.start()
+            speech.emit(Ready)
+            flow.leave()
+            speech.emit(Failed(failure))
+            settle(flow)
+            assertEquals("$failure", listOf("noch ohne Text"), texts())
+        }
+    }
+
+    @Test
+    fun `schweigt der Erkenner nach dem Verlassen, bleibt der Eintrag stehen`() = runTest {
+        val flow = flow()
         flow.start()
         speech.emit(Ready)
         flow.leave()
-        speech.emit(Failed(SpeechFailure.OTHER))
+        speech.emit(CaughtUp)
+        advanceTimeBy(CaptureFlow.ANSWER_TIMEOUT + 1.milliseconds)
         settle(flow)
-        assertEquals(listOf("nicht erkannt"), texts())
-        assertEquals(0, flow.unfinished.value)
+        assertEquals(listOf("noch ohne Text"), texts())
+        assertFalse(speech.active)
+    }
+
+    @Test
+    fun `hat der Nutzer den vorläufigen Eintrag schon geändert oder abgehakt, bekommt der Text einen eigenen`() = runTest {
+        val changes = listOf<suspend (Long) -> Unit>({ dao.updateText(it, "von Hand") }, { dao.markDone(it, time) })
+        changes.forEach { change ->
+            dao.all.value = emptyList()
+            val flow = flow()
+            flow.start()
+            speech.emit(Ready)
+            flow.leave()
+            settle(flow)
+            change(saved.single().id)
+            val before = saved.single()
+            speech.emit(Segment("gesprochen"))
+            speech.emit(Finished)
+            settle(flow)
+            assertEquals(listOf(before.text, "gesprochen"), texts())
+            assertEquals(before, saved.first())
+        }
     }
 
     @Test
@@ -404,7 +501,7 @@ class CaptureFlowTest {
     @Test
     fun `neue Aufnahme, während die alte noch erkannt wird, hält beide auseinander`() = runTest {
         listOf(CaptureFlow::leave, CaptureFlow::finish).forEach { end ->
-            saved.clear()
+            dao.all.value = emptyList()
             val flow = flow()
             flow.start()
             val old = speech
@@ -414,6 +511,7 @@ class CaptureFlowTest {
             assertTrue(speech !== old && speech.micOpen && old.active)
 
             speech.emit(Ready)
+            settle(flow)
             old.emit(Segment("alt"))
             old.emit(Finished)
             assertEquals(Listening(micReady = true), settle(flow))
@@ -438,40 +536,49 @@ class CaptureFlowTest {
     }
 
     @Test
-    fun `scheitert das Speichern im Hintergrund, steht der Text wieder auf dem Bildschirm`() = runTest {
+    fun `scheitert das Speichern im Hintergrund, geht der Text an die App`() = runTest {
         val flow = flow()
         flow.start()
         speech.emit(Ready)
+        dao.error = IllegalStateException("Speicher voll")
         flow.leave()
-        saveError = IllegalStateException("Speicher voll")
         speech.emit(Segment("wichtig"))
         speech.emit(Finished)
-        assertEquals(Typing("wichtig", Problem.SAVE_FAILED), settle(flow))
-
-        saveError = null
-        flow.saveDraft()
-        settle(flow)
-        assertEquals(listOf("wichtig"), texts())
+        assertEquals(Idle, settle(flow))
+        assertEquals(listOf("wichtig"), rescued)
     }
 
     @Test
-    fun `geretteter Text wartet, bis der Bildschirm frei ist`() = runTest {
+    fun `scheitert nur das Ergänzen, geht der Text auch an die App`() = runTest {
         val flow = flow()
         flow.start()
-        val old = speech
-        old.emit(Ready)
-        flow.leave()
-        flow.start()
-        saveError = IllegalStateException("Speicher voll")
-        old.emit(Segment("wichtig"))
-        old.emit(Finished)
-        assertEquals(Listening(), settle(flow))
-        saveError = null
         speech.emit(Ready)
-        speech.emit(Segment("neu"))
+        flow.leave()
+        settle(flow)
+        dao.error = IllegalStateException("Speicher voll")
+        speech.emit(Segment("wichtig"))
         speech.emit(Finished)
-        assertEquals(Typing("wichtig", Problem.SAVE_FAILED), settle(flow))
-        assertEquals(listOf("neu"), texts())
+        settle(flow)
+        assertEquals(listOf("wichtig"), rescued)
+    }
+
+    @Test
+    fun `geretteter Text wartet, bis der Bildschirm frei ist, und lässt sich speichern`() = runTest {
+        val flow = flow()
+        flow.start()
+        assertFalse(flow.showRescued("wichtig"))
+        flow.type()
+        flow.changeDraft("neu")
+        assertFalse(flow.showRescued("wichtig"))
+        assertEquals(Typing("neu"), flow.state.value)
+        flow.saveDraft()
+        assertEquals(Saved("neu"), settle(flow))
+
+        assertTrue(flow.showRescued("wichtig"))
+        assertEquals(Typing("wichtig", Problem.SAVE_FAILED), flow.state.value)
+        flow.saveDraft()
+        settle(flow)
+        assertEquals(listOf("neu", "wichtig"), texts())
     }
 
     @Test
@@ -505,17 +612,60 @@ class CaptureFlowTest {
     // --- Tippen und Speichern ---
 
     @Test
-    fun `Wechsel zum Tippen nimmt den erkannten Text mit`() = runTest {
+    fun `Wechsel zum Tippen nimmt den erkannten Text mit, samt letztem Wort`() = runTest {
         val flow = flow()
         flow.start()
         speech.emit(Ready)
         speech.emit(CaughtUp)
         speech.emit(Partial("Kochkurs"))
         flow.type()
+        assertFalse(speech.micOpen)
+        speech.emit(Segment("Kochkurs buchen"))
+        speech.emit(Finished)
 
-        assertEquals(Typing("Kochkurs"), settle(flow))
+        assertEquals(Typing("Kochkurs buchen"), settle(flow))
         assertFalse(speech.active)
-        assertEquals(0, flow.unfinished.value)
+        assertTrue("steht nur im Tippfeld, nicht doppelt", saved.isEmpty())
+    }
+
+    @Test
+    fun `Wechsel zum Tippen, bevor das letzte Wort da ist, verliert es nicht`() = runTest {
+        val flow = flow()
+        flow.start()
+        speech.emit(Ready)
+        speech.emit(CaughtUp)
+        flow.type()
+        assertEquals(Typing(), flow.state.value)
+        speech.emit(Segment("gerade gesagt"))
+        speech.emit(Finished)
+        settle(flow)
+        assertEquals(listOf("gerade gesagt"), texts())
+    }
+
+    @Test
+    fun `antwortet der Erkenner beim Wechsel zum Tippen nicht, geht es mit dem Zwischenstand weiter`() = runTest {
+        val flow = flow()
+        flow.start()
+        speech.emit(Ready)
+        speech.emit(CaughtUp)
+        speech.emit(Partial("Kochkurs"))
+        flow.type()
+        speech.emit(CaughtUp)
+        advanceTimeBy(CaptureFlow.ANSWER_TIMEOUT + 1.milliseconds)
+        assertEquals(Typing("Kochkurs"), settle(flow))
+    }
+
+    @Test
+    fun `App verlassen gleich nach dem Wechsel zum Tippen sichert den Text`() = runTest {
+        val flow = flow()
+        flow.start()
+        speech.emit(Ready)
+        speech.emit(CaughtUp)
+        speech.emit(Partial("Kochkurs"))
+        flow.type()
+        flow.leave()
+        assertEquals(Idle, settle(flow))
+        assertEquals(listOf("Kochkurs"), texts())
     }
 
     @Test
@@ -548,7 +698,7 @@ class CaptureFlowTest {
 
     @Test
     fun `scheitert das Speichern, bleibt der Text stehen und lässt sich erneut speichern`() = runTest {
-        saveError = IllegalStateException("Speicher voll")
+        dao.error = IllegalStateException("Speicher voll")
         val flow = flow()
         flow.start()
         speech.emit(Ready)
@@ -556,7 +706,7 @@ class CaptureFlowTest {
         speech.emit(Finished)
         assertEquals(Typing("wichtig", Problem.SAVE_FAILED), settle(flow))
 
-        saveError = null
+        dao.error = null
         flow.saveDraft()
         settle(flow)
         assertEquals(listOf("wichtig"), texts())

@@ -24,6 +24,12 @@ sealed interface SpeechEvent {
      */
     data object CaughtUp : SpeechEvent
 
+    /** Der Erkenner beginnt noch einmal von vorn, [CaughtUp] gilt nicht mehr und kommt später erneut. */
+    data object FellBehind : SpeechEvent
+
+    /** Das Mikrofon ist ausgefallen. Was bis dahin gesprochen ist, wird noch erkannt. */
+    data object MicLost : SpeechEvent
+
     /** Zwischenstand des laufenden Teils, ersetzt den vorigen Zwischenstand. */
     data class Partial(val text: String) : SpeechEvent
 
@@ -45,13 +51,13 @@ class Transcript {
     private var open = ""
 
     fun partial(text: String) {
-        open = text.trim()
+        // Ein leeres Ergebnis darf nie Text löschen, auch unten nicht.
+        if (text.isNotBlank()) open = text.trim()
     }
 
     fun segment(text: String) {
-        // Ein leerer Abschluss darf den letzten Zwischenstand nicht löschen.
-        if (text.isBlank()) return
-        segments += text.trim()
+        val finished = text.trim().ifEmpty { open }
+        if (finished.isNotEmpty()) segments += finished
         open = ""
     }
 

@@ -14,8 +14,14 @@ foreach ($ordner in $env:JAVA_HOME, $env:ANDROID_HOME) {
 }
 
 Set-Location -LiteralPath $PSScriptRoot
+if (-not (Test-Path -LiteralPath "$PSScriptRoot\gradlew.bat")) {
+    Write-Host 'check.ps1: gradlew.bat fehlt'
+    exit 1
+}
 
 # Gradle schreibt auch Warnungen nach stderr. Es zaehlt nur der Exit-Code.
 $ErrorActionPreference = 'Continue'
 & "$PSScriptRoot\gradlew.bat" testDebugUnitTest lintDebug assembleDebug --console=plain
+# Leer heisst, Gradle ist gar nicht gelaufen. Ohne diese Zeile waere das Exit 0.
+if ($null -eq $LASTEXITCODE) { exit 1 }
 exit $LASTEXITCODE

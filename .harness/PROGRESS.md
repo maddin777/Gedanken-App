@@ -6,7 +6,7 @@
 ## Aktuell
 Vertrag ist seit 29.12.2026 `aktiv`. Einheiten 1 bis 7 sind fertig, der Gerätetest ist bestanden (docs/geraetetest.md). Die App
 nimmt selbst auf (`BufferedSpeechInput`), speichert selbst, zeigt die Liste und hat eine Kachel. Sie ist auf dem Pixel
-installiert. Einheit 8 läuft: README steht, notierte Schwächen sind behoben, es fehlt `/harness-abschluss`.
+installiert. Einheit 8 läuft: README steht, notierte Schwächen sind behoben, es fehlt die zweite Prüfung.
 Nach gewollten Änderungen am Aussehen Soll-Bilder neu aufnehmen (`gradlew testDebugUnitTest -PneueBilder`) und ansehen.
 In der Datenbank auf dem Handy stehen schon echte Einträge des Nutzers: nur mit `adb install -r` aktualisieren, nie
 deinstallieren oder App-Daten löschen.
@@ -54,12 +54,14 @@ Fehlersuche am Gerät: `adb logcat -s Gedanken` mitlaufen lassen (Abläufe ohne 
   docs/geraetetest.md, check.ps1 Exit 0 (99 Tests), 12 eingebaute Fehler alle erkannt, `SpeechOnDeviceProbe` am Pixel grün.
 
 ## Entscheidungen
-- 29.12.2026: Jede Aufnahme hat jetzt eigenen Text und eigene Uhren (`CaptureFlow.Take`). Wer sie verlässt (Zurück, Tippen,
-  App weg), bekommt den Bildschirm sofort frei, sie wird im Hintergrund fertig erkannt. Behebt vier in Einheit 7 notierte
-  Schwächen: Tippen beim Laden verwarf Gesprochenes, Zurück hing bis zu 90 s, eine Fehlermeldung konnte ausbleiben, das
-  letzte Wort konnte fehlen.
-- 29.12.2026: Scheitert eine verlassene Aufnahme, steht "Aufnahme nicht erkannt" als Eintrag in der Liste, denn eine Meldung
-  sähe niemand. Hat niemand gesprochen, entsteht kein Eintrag.
+- 29.12.2026: Jede Aufnahme hat eigenen Text und eigene Uhren (`CaptureFlow.Take`). Wer sie verlässt (Zurück, Tippen, App
+  weg), bekommt den Bildschirm sofort frei. Sie steht sofort als vorläufiger Eintrag in der Liste und wird im Hintergrund
+  fertig erkannt.
+- 29.12.2026: Erste unabhängige Prüfung: DURCHGEFALLEN, zu Recht. Beide Prüfer fanden Wege, auf denen Gesprochenes ohne
+  Meldung fehlte. Behoben, je mit Test und Gegenprobe: vorläufiger Eintrag "Aufnahme noch ohne Text", der nur verschwindet,
+  wenn der Erkenner selbst "nichts gehört" sagt; "Tippen" wartet auf das letzte Wort; steigt Erkenner oder Mikrofon aus,
+  gibt es einen zweiten Versuch oder eine Meldung; eine beschädigte Datenbankdatei wird beiseitegelegt statt gelöscht;
+  Text, der sich nicht speichern lässt, zeigt oder speichert die App beim nächsten Öffnen; check.ps1 ohne Gradle ist rot.
 - 29.12.2026: Einheit 7 ohne Bildschirmfotos vom Handy: In der Liste stehen echte Einträge des Nutzers. Belegt wird mit
   Protokoll und Datenbankzeiten, das Aussehen mit den Bildern in docs/screenshots.
 - 29.12.2026: Beobachten: Einmal fehlte im Flugmodus das erste Wort ("12. Flugmodus!" statt "Test zwölf Flugmodus"). Ob es
