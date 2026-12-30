@@ -16,12 +16,6 @@ Fehlersuche am Gerät: `adb logcat -s Gedanken` mitlaufen lassen (Abläufe ohne 
 <!-- Einheiten in Reihenfolge, jede klein und pruefbar: "- [ ] 1. Was | Beleg: welcher Test/Check".
      Wird mit dem Vertrag entworfen und vom Nutzer freigegeben. Abhaken mit [x] (+ Commit).
      Schritte aendern/ergaenzen/streichen: unter "Entscheidungen" begruenden und dem Nutzer berichten. -->
-- [x] 1. App-Symbol öffnet die Liste statt der Aufnahme, Kachel unverändert. Dazu die offene Lücke: startet das Mikrofon gar nicht und geht der Bildschirm aus, bleibt ein Eintrag stehen | Beleg: CaptureLaunchTest, CaptureFlowTest
-- [x] 2. "In Arbeit": neue Spalte mit Umstellung der Datenbank auf Version 2, ein Eintrag markierbar, steht oben | Beleg: MigrationTest (alle Einträge der Version 1 bleiben), ThoughtDaoTest, ListModelTest, ListScreenTest, ScreenshotTest
-- [x] 3. ⏸ Rückblick "Geschafft" (Heute, Diese Woche), wieder öffnen möglich; danach Datenbank auf dem Handy sichern und App aktualisieren | Beleg: ReviewTest (Wochenanfang, Mitternacht, Zeitumstellung), ScreenshotTest, Einträge vor und nach dem Update gezählt
-- [x] 4. ⏸ Drive-Probe mit Testdaten am Pixel: Datei anlegen, nach App-Neustart überschreiben, kürzerer Inhalt, offline schreiben, in Google Tabellen öffnen | Beleg: docs/driveprobe.md vollständig mit Urteil; wird bei beiden Urteilen abgehakt
-- [x] 5. Abgleich nach Drive: Excel-Datei erzeugen, nach Änderungen schreiben, Fehler zeigen und nachholen, Einrichten und Abschalten | Beleg: XlsxTest, DriveSyncTest, ListScreenTest, ManifestPermissionTest (weiter kein INTERNET)
-- [x] 6. Durchlauf am Gerät mit dem Nutzer, README und Projektkarte, Gesamt-Check, `/harness-abschluss` | Beleg: docs/geraetetest.md, check.ps1 Exit 0, Prüfer-Urteil BESTANDEN
 
 ## Erledigt
 - 29.12.2026, Einheit 1: Projektgerüst und `check.ps1` (testDebugUnitTest, lintDebug, assembleDebug). Belege:
@@ -71,7 +65,7 @@ Fehlersuche am Gerät: `adb logcat -s Gedanken` mitlaufen lassen (Abläufe ohne 
   nicht probiert, das gehört zu Einheit 6.
 - 30.12.2026, v0.2 Einheit 6 (c80ef63 bis zum Abschluss): Zwei Durchläufe am Gerät mit dem Nutzer, auch nach Neustart. Dabei die
   vorgehende Handy-Uhr gefunden und behoben. README und Projektkarte. Prüfer zweimal BESTANDEN, stille Fehler 0 hoch, vier Befunde
-  behoben. Belege: docs/geraetetest.md, check.ps1 Exit 0 mit 209 Tests, 28 Gegenproben für den Abgleich alle rot.
+  behoben. Belege: docs/geraetetest.md, check.ps1 Exit 0 mit 209 Tests, 28 Gegenproben zu Einheit 5 und 6 alle rot.
 
 ## Entscheidungen
 - 30.12.2026, v0.2, Prüfung von 4879782: BESTANDEN (frischer Klon, 201 Tests, zehn Gegenproben rot), stille Fehler 0 hoch, 3 mittel,
@@ -214,3 +208,5 @@ Nichts. (Neustart-Problem aus Einheit 7 behoben, siehe docs/geraetetest.md, Rund
      laufenden Vertrags liest. Beim Abschluss eines Vertrags seinen Plan hierher verschieben. -->
 - 30.12.2026, Vertrag "Gedanken v0.1", 8 Einheiten: Projektgerüst, Sprachprobe, Datenhaltung, Aufnahme-Ablauf, Liste, Kachel,
   Gerätetest, README und Abschluss. Belege unter Erledigt.
+- 30.12.2026, Vertrag "Gedanken v0.2", 6 Einheiten: Liste beim Start, "In Arbeit", Rückblick, Drive-Probe, Abgleich nach Drive,
+  Durchlauf am Gerät und Abschluss. Belege unter Erledigt.

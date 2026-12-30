@@ -10,7 +10,7 @@ Den Block unten liest die Harness maschinell: `schluessel: wert` oder `schluesse
 `- eintrag`-Zeilen darunter.
 
 ```harness
-status: aktiv
+status: erledigt
 ziel: Gedanken v0.2 - die App öffnet mit der Liste, ein Eintrag lässt sich als "in Arbeit" markieren, Erledigtes von heute und dieser Woche ist zu sehen, und die Liste liegt als Excel-Datei in Google Drive
 ergebnis: aktualisierte Debug-APK auf dem Pixel 7 Pro des Nutzers mit allen bisherigen Einträgen, ein Commit pro Einheit
 scope:
