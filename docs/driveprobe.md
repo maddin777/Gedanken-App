@@ -26,6 +26,7 @@ Fehlerfreies Schreiben und Zurücklesen am Handy zählt nicht als angekommen, da
 | 5 | Im Flugmodus zweimal verschieden schreiben, dann Flugmodus aus | Nutzer |
 | 6 | Datei am PC in Google Tabellen öffnen | Nutzer |
 | 7 | Datei in den Papierkorb legen, noch einmal schreiben | Nutzer und adb |
+| 8 | Während der Probe ergänzt: Datei endgültig löschen, zweimal schreiben | Nutzer und adb |
 
 ## Ergebnis
 
@@ -33,13 +34,14 @@ Pixel 7 Pro, 30.12.2026, Drive 2.26.502.0. Rohdaten in `driveprobe-protokoll.txt
 
 | Nr | Am Handy | Bei Google |
 |---|---|---|
-| 1 Anlegen | geschrieben in 69 ms, Berechtigung dauerhaft, Ort ist Drive | "1 Element hochgeladen" |
-| 2 Nach dem Beenden der App | geschrieben, Berechtigung noch da, neuer Prozess | nicht einzeln geprüft |
-| 3 Kurze Fassung | 1753 statt 2723 Bytes, keine Reste | nicht einzeln geprüft |
-| 4 Gesperrt, ohne sichtbare App | geschrieben | nicht einzeln geprüft |
+| 1 Anlegen | geschrieben in 69 ms, Berechtigung dauerhaft, Ort ist Drive | hochgeladen, Änderungszeit springt |
+| 2 Nach dem Beenden der App | geschrieben, Berechtigung noch da, neuer Prozess | hochgeladen, Änderungszeit springt |
+| 3 Kurze Fassung | 1753 statt 2723 Bytes, keine Reste | hochgeladen, Änderungszeit springt |
+| 4 Gesperrt, ohne sichtbare App | geschrieben | hochgeladen, Änderungszeit springt |
 | 5 Flugmodus, zwei Fassungen | beide ohne Fehler geschrieben (netz=false) | die zweite (`offline-b`) kam an, siehe unten |
-| 6 In Google Tabellen geöffnet | danach wieder überschrieben, Änderungszeit springt nach dem Hochladen | Vergleich Byte für Byte offen |
-| 7 Papierkorb | Schreiben meldet Erfolg | offen |
+| 6 In Google Tabellen geöffnet | danach wieder überschrieben | hochgeladen, Änderungszeit springt |
+| 7 Papierkorb | Schreiben meldet Erfolg | kam in der weggeworfenen Datei an, **Byte für Byte gleich** (1805 Bytes, sha256 ab1a522e8027e39f…) |
+| 8 Endgültig gelöscht | Schreiben meldet zweimal Erfolg | **kommt nie an**, Änderungszeit bleibt stehen |
 
 **Beleg für das Ankommen:** Google Tabellen hat die Datei beim Öffnen neu gespeichert (8108 statt 1784 Bytes). Diese Fassung kam zurück
 aufs Handy und enthält alle Zellen aus `offline-b`, mit Umlauten, Emoji und Zeilenumbruch. `=1+1` ist Text, keine Formel.
@@ -49,9 +51,20 @@ aufs Handy und enthält alle Zellen aus `offline-b`, mit Umlauten, Emoji und Zei
 - Liegt die Datei im Papierkorb, meldet das Schreiben trotzdem Erfolg, und keine Angabe von Drive verrät es.
 - Google Tabellen speichert die Datei beim Öffnen um. Die App setzt sich beim nächsten Schreiben durch.
 
-**Noch offen:** Vergleich eines Downloads vom Server Byte für Byte, Zahl der Dateien laut Nutzer, Verhalten nach endgültigem Löschen.
-Die Drive-Verbindung von Claude fand die Datei nicht, vermutlich ein anderes Google-Konto.
+- **Ankunft erkennen:** Nach jedem Hochladen lag die Änderungszeit der Datei 1 bis 3 Sekunden nach dem Schreiben (nach dem Flugmodus
+  107 Sekunden, dort womöglich durch Google Tabellen). Bei der gelöschten Datei blieb sie über 90 Sekunden und zwei Versuche
+  unverändert. Damit kann die App melden, wenn etwas nicht ankommt.
+
+Der Download kam vom Nutzer im Browser am PC, nach dem Wiederherstellen aus dem Papierkorb. Er sah in Drive immer nur eine Datei. Die
+Drive-Verbindung von Claude fand die Datei nicht, vermutlich ein anderes Google-Konto.
+
+Nicht geprüft: mehrere Tage Abstand, Neustart des Handys, voller Drive-Speicher, abgemeldetes Google-Konto.
 
 ## Urteil
 
-Noch keins.
+**Bestanden für den normalen Gebrauch, mit einer Einschränkung.** Dieselbe Datei, keine Doppel, keine Reste, Berechtigung bleibt,
+Inhalt beim Server Byte für Byte gleich, offline Geschriebenes kommt nach.
+
+Die Einschränkung: Wird die Datei endgültig gelöscht, meldet Drive Erfolg, der nie ankommt. Das steht oben wörtlich als Grund fürs
+Durchfallen. Es trifft nur diesen Fall und ist an der Änderungszeit erkennbar. Der Weg ist deshalb nur brauchbar, wenn die App die
+Ankunft selbst nachprüft. Ob er so gebaut wird, entscheidet der Nutzer am Haltepunkt.

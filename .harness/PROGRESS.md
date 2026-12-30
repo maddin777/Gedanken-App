@@ -20,7 +20,7 @@ Fehlersuche am Gerät: `adb logcat -s Gedanken` mitlaufen lassen (Abläufe ohne 
 - [x] 1. App-Symbol öffnet die Liste statt der Aufnahme, Kachel unverändert. Dazu die offene Lücke: startet das Mikrofon gar nicht und geht der Bildschirm aus, bleibt ein Eintrag stehen | Beleg: CaptureLaunchTest, CaptureFlowTest
 - [x] 2. "In Arbeit": neue Spalte mit Umstellung der Datenbank auf Version 2, ein Eintrag markierbar, steht oben | Beleg: MigrationTest (alle Einträge der Version 1 bleiben), ThoughtDaoTest, ListModelTest, ListScreenTest, ScreenshotTest
 - [x] 3. ⏸ Rückblick "Geschafft" (Heute, Diese Woche), wieder öffnen möglich; danach Datenbank auf dem Handy sichern und App aktualisieren | Beleg: ReviewTest (Wochenanfang, Mitternacht, Zeitumstellung), ScreenshotTest, Einträge vor und nach dem Update gezählt
-- [ ] 4. ⏸ Drive-Probe mit Testdaten am Pixel: Datei anlegen, nach App-Neustart überschreiben, kürzerer Inhalt, offline schreiben, in Google Tabellen öffnen | Beleg: docs/driveprobe.md vollständig mit Urteil; wird bei beiden Urteilen abgehakt
+- [x] 4. ⏸ Drive-Probe mit Testdaten am Pixel: Datei anlegen, nach App-Neustart überschreiben, kürzerer Inhalt, offline schreiben, in Google Tabellen öffnen | Beleg: docs/driveprobe.md vollständig mit Urteil; wird bei beiden Urteilen abgehakt
 - [ ] 5. Abgleich nach Drive: Excel-Datei erzeugen, nach Änderungen schreiben, Fehler zeigen und nachholen, Einrichten und Abschalten | Beleg: XlsxTest, DriveSyncTest, ListScreenTest, ManifestPermissionTest (weiter kein INTERNET)
 - [ ] 6. Durchlauf am Gerät mit dem Nutzer, README und Projektkarte, Gesamt-Check, `/harness-abschluss` | Beleg: docs/geraetetest.md, check.ps1 Exit 0, Prüfer-Urteil BESTANDEN
 
@@ -63,8 +63,15 @@ Fehlersuche am Gerät: `adb logcat -s Gedanken` mitlaufen lassen (Abläufe ohne 
 - 30.12.2026, v0.2 Einheit 3 (2344fef): Rückblick "Geschafft", wieder öffnen mit "Rückgängig". Belege: check.ps1 Exit 0 mit
   161 Tests, ReviewTest (Montag 0 Uhr, Jahreswechsel, beide Zeitumstellungen), sechs eingebaute Fehler alle erkannt, Bilder
   angesehen, Einträge vor und nach dem Update gleich (docs/geraetetest.md).
+- 30.12.2026, v0.2 Einheit 4: Drive-Probe am Pixel mit getrennter Probe-App und erfundenen Einträgen. Urteil: bestanden für den
+  normalen Gebrauch, mit Einschränkung bei endgültig gelöschter Datei. Belege: docs/driveprobe.md, Rohdaten daneben, Download vom
+  Server Byte für Byte gleich.
 
 ## Entscheidungen
+- 30.12.2026, v0.2, aus der Drive-Probe für Einheit 5: "OK" beim Schreiben heißt nur "an Drive übergeben". Angekommen ist es, wenn die
+  Änderungszeit der Datei danach über den Schreibzeitpunkt springt. Bleibt das mit Netz aus, muss die App es sagen und anbieten,
+  den Ort neu zu wählen. Im Papierkorb kommt alles an, die App kann ihn nicht erkennen, das gehört in die README. Offen: Nutzer
+  bestätigt den Weg am Haltepunkt.
 - 30.12.2026, v0.2: "In Arbeit" gilt für die ganze Tabelle, auch für abgehakte Einträge. So bringt "Rückgängig" den Zustand
   zurück, außer es wurde inzwischen etwas anderes begonnen.
 - 30.12.2026, v0.2: Der Nutzer will beim App-Symbol keine sofortige Aufnahme, nur bei der Kachel. Antippen des Symbols während

@@ -59,3 +59,23 @@
 18:51:15.364209 STAND
 18:51:15.807517   zurückgelesen bytes=1805 sha=ab1a522e8027e39f
 18:51:15.843189   Angaben: _display_name=Gedanken-Probe.xlsx, _size=1805, last_modified=1798653022173, flags=455, mime_type=application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+18:53:26.481307 STAND
+18:53:27.080112   zurückgelesen bytes=1805 sha=ab1a522e8027e39f
+18:53:27.109833   Angaben: _display_name=Gedanken-Probe.xlsx, _size=1805, last_modified=1798653022173, flags=455, mime_type=application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+18:53:31.238260 SCHREIBEN 8-geloescht zeilen=11 modus=wt bytes=1811 sha=9372f4a628163349 netz=true pid=30389 berechtigung=[r=true,w=true]
+18:53:31.307861   OK nach 69 ms
+18:53:32.140691   zurückgelesen bytes=1811 sha=9372f4a628163349
+18:53:32.209613   Angaben: _display_name=Gedanken-Probe.xlsx, _size=1811, last_modified=1798653022173, flags=455, mime_type=application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+18:54:02.313540 STAND
+18:54:02.843740   zurückgelesen bytes=1811 sha=9372f4a628163349
+18:54:03.007918   Angaben: _display_name=Gedanken-Probe.xlsx, _size=1811, last_modified=1798653022173, flags=455, mime_type=application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+18:54:18.904628 STAND
+18:54:19.217136   zurückgelesen bytes=1811 sha=9372f4a628163349
+18:54:19.327360   Angaben: _display_name=Gedanken-Probe.xlsx, _size=1811, last_modified=1798653022173, flags=455, mime_type=application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+18:54:22.435982 SCHREIBEN 9-geloescht-spaeter zeilen=13 modus=wt bytes=1825 sha=0b608699dbf567d6 netz=true pid=30389 berechtigung=[r=true,w=true]
+18:54:22.845861   OK nach 409 ms
+18:54:23.641323   zurückgelesen bytes=1825 sha=0b608699dbf567d6
+18:54:23.717477   Angaben: _display_name=Gedanken-Probe.xlsx, _size=1825, last_modified=1798653022173, flags=455, mime_type=application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+18:55:08.790278 STAND
+18:55:09.396342   zurückgelesen bytes=1825 sha=0b608699dbf567d6
+18:55:09.437496   Angaben: _display_name=Gedanken-Probe.xlsx, _size=1825, last_modified=1798653022173, flags=455, mime_type=application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
