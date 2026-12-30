@@ -5,7 +5,7 @@
 
 ## Aktuell
 Kein aktiver Vertrag, v0.2 ist abgeschlossen. Auf dem Pixel ist Version 0.2.0 (40aa1f4) installiert. GitHub ist auf Wunsch des Nutzers
-seit 30.12.2026 öffentlich, gepusht bis 3d50742. Push nur auf Anweisung. Offene Kleinigkeiten stehen unter Entscheidungen.
+seit 30.12.2026 öffentlich, gepusht einschließlich Abschluss v0.2. Push nur auf Anweisung. Offene Kleinigkeiten stehen unter Entscheidungen.
 Auf dem Handy liegt `files/sicherung-v0.1/` (Datenbank vor der Umstellung, 30 Einträge). Version 0.1 öffnet die neue Datenbank nicht.
 Nach gewollten Änderungen am Aussehen Soll-Bilder neu aufnehmen (`gradlew testDebugUnitTest -PneueBilder`) und ansehen.
 In der Datenbank auf dem Handy stehen echte Einträge des Nutzers: nur mit `adb install -r` aktualisieren, nie
