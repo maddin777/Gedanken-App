@@ -20,6 +20,7 @@ import de.martin.gedanken.ui.GedankenTheme
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
+/** Die App über ihr Symbol: Sie zeigt die Liste. Sofort aufgenommen wird nur über die Kachel (CaptureActivity). */
 class MainActivity : ComponentActivity() {
 
     private val flow: CaptureFlow by viewModels {
@@ -31,14 +32,9 @@ class MainActivity : ComponentActivity() {
 
     private val mic = MicStarter(this) { flow }
 
-    /** Die Aufnahme beginnt beim Öffnen über das Symbol, nicht beim Entsperren oder Zurückwechseln. */
-    private var startRequested = false
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val fromHistory = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
-        startRequested = savedInstanceState == null && !fromHistory && intent.action == Intent.ACTION_MAIN
         setContent {
             GedankenTheme { GedankenScreen(flow, list, onRecord = { mic.start(byButton = true) }) }
         }
@@ -56,16 +52,7 @@ class MainActivity : ComponentActivity() {
     /** Kommt dank singleTask bei jedem Tipp auf das App-Symbol, auch wenn die App schon läuft. */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        startRequested = intent.action == Intent.ACTION_MAIN
-        if (!startRequested) flow.close()
-    }
-
-    override fun onResume() {
-        super.onResume()
-        if (startRequested) {
-            startRequested = false
-            mic.start(byButton = false)
-        }
+        flow.close()
     }
 
     override fun onStop() {
@@ -77,7 +64,6 @@ class MainActivity : ComponentActivity() {
     }
 
     companion object {
-        /** Zeigt die Liste, ohne eine Aufnahme zu beginnen. */
         fun listIntent(context: Context): Intent =
             Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }

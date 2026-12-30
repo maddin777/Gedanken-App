@@ -10,7 +10,7 @@ Erkennung im Arbeitsspeicher und nie in einer Datei.
 
 | Was | Wie |
 |---|---|
-| Gedanken einsprechen | Kachel in den Schnelleinstellungen oder App-Symbol antippen und sprechen. Nach 6 Sekunden Stille oder mit "Fertig" wird gespeichert. |
+| Gedanken einsprechen | Kachel in den Schnelleinstellungen antippen und gleich sprechen. Oder die App öffnen und "Neuer Gedanke" antippen. Nach 6 Sekunden Stille oder mit "Fertig" wird gespeichert. |
 | Gedanken tippen | "Tippen" antippen. |
 | Abhaken | Kästchen vor dem Eintrag antippen. "Rückgängig" steht danach 5 Sekunden da und gilt für den zuletzt abgehakten Eintrag. |
 | Text korrigieren | Eintrag antippen. |

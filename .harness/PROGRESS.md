@@ -4,8 +4,8 @@
 > Nach jeder fertigen Einheit aktualisieren. Eine frische Sitzung muss allein hieraus weitermachen koennen.
 
 ## Aktuell
-Vertrag v0.2 ist seit 30.12.2026 `aktiv` (freigegeben vom Nutzer: Symbol öffnet die Liste, nur die Kachel nimmt sofort auf). Version 0.1 ist fertig, geprüft, auf dem
-Pixel installiert und in einem privaten GitHub-Repo. Offene Kleinigkeiten aus v0.1 stehen unter Entscheidungen (30.12.2026).
+Vertrag v0.2 ist seit 30.12.2026 `aktiv`. Nächste Einheit steht im Plan. Auf dem Pixel läuft noch Version 0.1 (4c4e795), sie liegt
+auch in einem privaten GitHub-Repo, Push nur auf Anweisung. Offene Kleinigkeiten aus v0.1 stehen unter Entscheidungen (30.12.2026).
 Nach gewollten Änderungen am Aussehen Soll-Bilder neu aufnehmen (`gradlew testDebugUnitTest -PneueBilder`) und ansehen.
 In der Datenbank auf dem Handy stehen schon echte Einträge des Nutzers: nur mit `adb install -r` aktualisieren, nie
 deinstallieren oder App-Daten löschen.
@@ -15,7 +15,7 @@ Fehlersuche am Gerät: `adb logcat -s Gedanken` mitlaufen lassen (Abläufe ohne 
 <!-- Einheiten in Reihenfolge, jede klein und pruefbar: "- [ ] 1. Was | Beleg: welcher Test/Check".
      Wird mit dem Vertrag entworfen und vom Nutzer freigegeben. Abhaken mit [x] (+ Commit).
      Schritte aendern/ergaenzen/streichen: unter "Entscheidungen" begruenden und dem Nutzer berichten. -->
-- [ ] 1. App-Symbol öffnet die Liste statt der Aufnahme, Kachel unverändert. Dazu die offene Lücke: startet das Mikrofon gar nicht und geht der Bildschirm aus, bleibt ein Eintrag stehen | Beleg: CaptureLaunchTest, CaptureFlowTest
+- [x] 1. App-Symbol öffnet die Liste statt der Aufnahme, Kachel unverändert. Dazu die offene Lücke: startet das Mikrofon gar nicht und geht der Bildschirm aus, bleibt ein Eintrag stehen | Beleg: CaptureLaunchTest, CaptureFlowTest
 - [ ] 2. "In Arbeit": neue Spalte mit Umstellung der Datenbank auf Version 2, ein Eintrag markierbar, steht oben | Beleg: MigrationTest (alle Einträge der Version 1 bleiben), ThoughtDaoTest, ListModelTest, ListScreenTest, ScreenshotTest
 - [ ] 3. ⏸ Rückblick "Geschafft" (Heute, Diese Woche), wieder öffnen möglich; danach Datenbank auf dem Handy sichern und App aktualisieren | Beleg: ReviewTest (Wochenanfang, Mitternacht, Zeitumstellung), ScreenshotTest, Einträge vor und nach dem Update gezählt
 - [ ] 4. ⏸ Drive-Probe mit Testdaten am Pixel: Datei anlegen, nach App-Neustart überschreiben, kürzerer Inhalt, offline schreiben, in Google Tabellen öffnen | Beleg: docs/driveprobe.md vollständig mit Urteil; wird bei beiden Urteilen abgehakt
@@ -52,8 +52,13 @@ Fehlersuche am Gerät: `adb logcat -s Gedanken` mitlaufen lassen (Abläufe ohne 
 - 30.12.2026, Einheit 8 (Commits 1d1ab5c bis zum Abschluss): README, vier notierte Schwächen behoben, `/harness-abschluss`.
   Prüfer: zweimal DURCHGEFALLEN, dann BESTANDEN (4c4e795), stille Fehler zuletzt ohne schweren Befund. Belege: check.ps1 Exit 0
   mit 132 Tests, Gegenproben unter Entscheidungen, Geräteprobe mit echtem Mikrofon bestanden (docs/geraetetest.md, Runde 5).
+- 30.12.2026, v0.2 Einheit 1: Das App-Symbol zeigt die Liste, nur die Kachel nimmt sofort auf. Öffnet das Mikrofon gar nicht und
+  sieht niemand die Meldung, bleibt "Aufnahme nicht erkannt" stehen (Punkt a aus der dritten Prüfung). Belege: check.ps1 Exit 0
+  mit 136 Tests, vier eingebaute Fehler alle erkannt. Am Gerät noch nicht geprüft, das kommt nach Einheit 3.
 
 ## Entscheidungen
+- 30.12.2026, v0.2: Der Nutzer will beim App-Symbol keine sofortige Aufnahme, nur bei der Kachel. Antippen des Symbols während
+  einer Aufnahme in der App beendet sie, das Gesprochene wird wie beim Verlassen gesichert.
 - 29.12.2026: Jede Aufnahme hat eigenen Text und eigene Uhren (`CaptureFlow.Take`). Wer sie verlässt (Zurück, Tippen, App
   weg), bekommt den Bildschirm sofort frei. Sie steht sofort als vorläufiger Eintrag in der Liste und wird im Hintergrund
   fertig erkannt.

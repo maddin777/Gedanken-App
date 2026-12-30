@@ -491,6 +491,25 @@ class CaptureFlowTest {
     }
 
     @Test
+    fun `öffnet das Mikrofon gar nicht, hält nach dem Weggehen ein Eintrag die Aufnahme fest`() = runTest {
+        val flow = flow()
+        flow.start()
+        advanceTimeBy(CaptureFlow.START_TIMEOUT + 1.milliseconds)
+        flow.leave()
+        settle(flow)
+        assertEquals(listOf("nicht erkannt"), texts())
+
+        dao.all.value = emptyList()
+        listOf(SpeechFailure.MIC_DENIED, SpeechFailure.MODEL_MISSING).forEach {
+            flow.start()
+            speech.emit(Failed(it))
+            flow.leave()
+        }
+        settle(flow)
+        assertTrue("hier wurde nie zugehört, das behebt der Nutzer selbst", saved.isEmpty())
+    }
+
+    @Test
     fun `wer nach der Meldung tippt oder neu spricht, bekommt keinen zusätzlichen Eintrag`() = runTest {
         val flow = flow()
         fun fail() {

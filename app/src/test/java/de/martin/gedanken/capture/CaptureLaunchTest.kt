@@ -107,6 +107,8 @@ class CaptureLaunchTest {
 
     private fun openByIcon() = open(MainActivity::class.java, Intent(Intent.ACTION_MAIN))
 
+    private fun recordInApp() = openByIcon().also { compose.onNodeWithText("Neuer Gedanke").performClick() }
+
     private fun speak(text: String) {
         listening.single().emit(SpeechEvent.Ready)
         listening.single().emit(SpeechEvent.CaughtUp)
@@ -129,6 +131,32 @@ class CaptureLaunchTest {
         assertEquals(1, listening.size)
         listening.single().emit(SpeechEvent.Ready)
         compose.onNodeWithText("Ich höre zu …").assertIsDisplayed()
+    }
+
+    @Test
+    fun `das App-Symbol zeigt die Liste und nimmt erst auf Knopfdruck auf`() {
+        val main = openByIcon()
+        compose.onNodeWithText("geheimer Eintrag").assertIsDisplayed()
+        main.pause().stop().restart().newIntent(Intent(Intent.ACTION_MAIN)).start().resume()
+        assertTrue("auch beim zweiten Öffnen", app.speeches.isEmpty())
+        compose.onNodeWithText("Neuer Gedanke").performClick()
+        assertEquals(1, listening.size)
+    }
+
+    @Test
+    fun `das App-Symbol fragt nicht ungebeten nach dem Mikrofon`() {
+        shadowOf(app).denyPermissions(Manifest.permission.RECORD_AUDIO)
+        val main = openByIcon()
+        assertNull(shadowOf(main.get()).lastRequestedPermission)
+    }
+
+    @Test
+    fun `das App-Symbol führt auch von einer alten Fehlermeldung zurück zur Liste`() {
+        val main = recordInApp()
+        listening.single().emit(SpeechEvent.Finished)
+        compose.onNodeWithText("Ich habe nichts verstanden.").assertIsDisplayed()
+        main.pause().stop().restart().newIntent(Intent(Intent.ACTION_MAIN)).start().resume()
+        compose.onNodeWithText("geheimer Eintrag").assertIsDisplayed()
     }
 
     @Test
@@ -254,7 +282,7 @@ class CaptureLaunchTest {
 
     @Test
     fun `geretteter Text steht auch dann im Tippfeld, wenn vorher ein leeres offen war`() {
-        val main = openByIcon()
+        val main = recordInApp()
         listening.single().emit(SpeechEvent.Ready)
         compose.onNodeWithText("Tippen").performClick()
         app.dao.error = IllegalStateException("Speicher voll")
@@ -292,7 +320,7 @@ class CaptureLaunchTest {
 
         app.dao.error = null
         openByIcon()
-        wait()
+        compose.onNodeWithText("Speichern").performClick()
         assertEquals("genau einmal", listOf("geheimer Eintrag", "Entwurf"), texts)
     }
 
@@ -320,7 +348,7 @@ class CaptureLaunchTest {
 
     @Test
     fun `Kachel während einer Aufnahme in der App sichert die alte und nimmt neu auf`() {
-        val main = openByIcon()
+        val main = recordInApp()
         speak("aus der App")
         main.pause()
         openByTile() // Der neue Bildschirm läuft schon, bevor der alte verschwindet.
@@ -335,11 +363,11 @@ class CaptureLaunchTest {
     }
 
     @Test
-    fun `App geöffnet während einer Aufnahme der Kachel sichert die alte und lässt die neue laufen`() {
+    fun `App geöffnet und aufgenommen während einer Aufnahme der Kachel sichert die alte und lässt die neue laufen`() {
         val capture = openByTile()
         speak("aus der Kachel")
         capture.pause()
-        openByIcon()
+        recordInApp()
         finishUnseen()
         assertEquals(listOf("geheimer Eintrag", "aus der Kachel"), texts)
         assertTrue(capture.get().isFinishing)
@@ -351,13 +379,13 @@ class CaptureLaunchTest {
     /** So startet Android die App manchmal selbst (gesehen am 29.12.2026): neuer Bildschirm, der alte läuft noch. */
     @Test
     fun `App zweimal geöffnet sichert die erste Aufnahme`() {
-        val old = openByIcon()
+        val old = recordInApp()
         speak("erste")
         old.pause()
         openByIcon()
         old.stop().destroy()
         finishUnseen()
-        assertEquals(1, listening.size)
+        assertTrue(listening.isEmpty())
         assertEquals(listOf("geheimer Eintrag", "erste"), texts)
     }
 

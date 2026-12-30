@@ -358,7 +358,9 @@ class CaptureFlow(
             take = null
             when {
                 text.isBlank() -> {
-                    if (micReady && problem != Problem.NOTHING_HEARD) failedAt = startedAt
+                    // Auch ohne offenes Mikrofon: Wer gleich losspricht und das Handy weglegt, hält den Gedanken für gesichert.
+                    val spoken = micReady && problem != Problem.NOTHING_HEARD
+                    if (spoken || problem == Problem.RECORDING_FAILED) failedAt = startedAt
                     mutableState.value = CaptureState.Typing(problem = problem)
                 }
                 forTyping -> mutableState.value = CaptureState.Typing(text)
