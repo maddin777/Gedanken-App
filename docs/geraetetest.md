@@ -172,3 +172,9 @@ auf dem Handy ist die des Builds.
 Am Gerät nicht erreicht: das zusätzliche Schreiben im Zweifelsfall. Die erste Fassung war schon angekommen, bevor die zweite
 geschrieben wurde. Dieser Weg ist nur durch Tests belegt. Ebenfalls nicht geprüft: mehrere Tage Abstand, voller Speicher,
 abgemeldetes Google-Konto.
+
+## Letztes Update (30.12.2026, 40aa1f4)
+
+Vier Schwächen aus der Prüfung behoben. Installiert mit `adb install -r`, davor und danach 33 Einträge, 3 offen, 30 erledigt,
+Prüfsumme 7280ed5c965c4084. Die Prüfsumme der App auf dem Handy ist die des Builds. Die Behebungen selbst sind nur durch Tests
+belegt: Gelöschte Datei, beschädigte Liste, voller Speicher und hängendes Mikrofon wurden am Handy nicht nachgestellt.

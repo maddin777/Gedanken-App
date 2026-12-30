@@ -4,7 +4,7 @@
 > Nach jeder fertigen Einheit aktualisieren. Eine frische Sitzung muss allein hieraus weitermachen koennen.
 
 ## Aktuell
-Vertrag v0.2 ist seit 30.12.2026 `aktiv`. Nächste Einheit steht im Plan. Auf dem Pixel ist Version 0.2.0 (4879782) installiert.
+Vertrag v0.2 ist seit 30.12.2026 `aktiv`. Nächste Einheit steht im Plan. Auf dem Pixel ist Version 0.2.0 (40aa1f4) installiert.
 Vorher gesichert: `files/sicherung-v0.1/` im App-Ordner (alle drei Datenbankdateien, geprüft: 30 Einträge, 4 offen, 26 erledigt,
 Prüfsumme 52ef810a573e1c65). Die Umstellung ist gelaufen, alle 30 Einträge sind unverändert. Die Sicherung ist der einzige Rückweg,
 Version 0.1 öffnet die neue Datenbank nicht. GitHub ist auf Wunsch des Nutzers seit 30.12.2026 öffentlich, gepusht bis 3d50742. Weiterer Push nur auf Anweisung. Offene Kleinigkeiten aus v0.1 stehen unter Entscheidungen (30.12.2026).
