@@ -11,6 +11,7 @@ import de.martin.gedanken.capture.CaptureScreen
 import de.martin.gedanken.capture.CaptureState
 import de.martin.gedanken.capture.SavedHaptic
 import de.martin.gedanken.list.EditScreen
+import de.martin.gedanken.list.ListActions
 import de.martin.gedanken.list.ListModel
 import de.martin.gedanken.list.ListScreen
 import de.martin.gedanken.list.Notice
@@ -21,7 +22,7 @@ fun GedankenScreen(flow: CaptureFlow, list: ListModel, onRecord: () -> Unit) {
     val capture by flow.state.collectAsStateWithLifecycle()
     val editing by list.editing.collectAsStateWithLifecycle()
     val notice by list.notice.collectAsStateWithLifecycle()
-    val groups by list.groups.collectAsStateWithLifecycle()
+    val open by list.open.collectAsStateWithLifecycle()
 
     SavedHaptic(capture)
 
@@ -56,13 +57,17 @@ fun GedankenScreen(flow: CaptureFlow, list: ListModel, onRecord: () -> Unit) {
         }
         else -> savedState.SaveableStateProvider("Liste") {
             ListScreen(
-                groups,
+                open,
                 notice,
-                onCheck = list::check,
-                onUndo = list::undo,
-                onEdit = list::edit,
-                onRecord = onRecord,
-                onType = flow::type,
+                ListActions(
+                    onCheck = list::check,
+                    onUndo = list::undo,
+                    onEdit = list::edit,
+                    onStart = list::start,
+                    onStop = list::stop,
+                    onRecord = onRecord,
+                    onType = flow::type,
+                ),
             )
         }
     }

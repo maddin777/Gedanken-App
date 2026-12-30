@@ -16,7 +16,7 @@ Fehlersuche am Gerät: `adb logcat -s Gedanken` mitlaufen lassen (Abläufe ohne 
      Wird mit dem Vertrag entworfen und vom Nutzer freigegeben. Abhaken mit [x] (+ Commit).
      Schritte aendern/ergaenzen/streichen: unter "Entscheidungen" begruenden und dem Nutzer berichten. -->
 - [x] 1. App-Symbol öffnet die Liste statt der Aufnahme, Kachel unverändert. Dazu die offene Lücke: startet das Mikrofon gar nicht und geht der Bildschirm aus, bleibt ein Eintrag stehen | Beleg: CaptureLaunchTest, CaptureFlowTest
-- [ ] 2. "In Arbeit": neue Spalte mit Umstellung der Datenbank auf Version 2, ein Eintrag markierbar, steht oben | Beleg: MigrationTest (alle Einträge der Version 1 bleiben), ThoughtDaoTest, ListModelTest, ListScreenTest, ScreenshotTest
+- [x] 2. "In Arbeit": neue Spalte mit Umstellung der Datenbank auf Version 2, ein Eintrag markierbar, steht oben | Beleg: MigrationTest (alle Einträge der Version 1 bleiben), ThoughtDaoTest, ListModelTest, ListScreenTest, ScreenshotTest
 - [ ] 3. ⏸ Rückblick "Geschafft" (Heute, Diese Woche), wieder öffnen möglich; danach Datenbank auf dem Handy sichern und App aktualisieren | Beleg: ReviewTest (Wochenanfang, Mitternacht, Zeitumstellung), ScreenshotTest, Einträge vor und nach dem Update gezählt
 - [ ] 4. ⏸ Drive-Probe mit Testdaten am Pixel: Datei anlegen, nach App-Neustart überschreiben, kürzerer Inhalt, offline schreiben, in Google Tabellen öffnen | Beleg: docs/driveprobe.md vollständig mit Urteil; wird bei beiden Urteilen abgehakt
 - [ ] 5. Abgleich nach Drive: Excel-Datei erzeugen, nach Änderungen schreiben, Fehler zeigen und nachholen, Einrichten und Abschalten | Beleg: XlsxTest, DriveSyncTest, ListScreenTest, ManifestPermissionTest (weiter kein INTERNET)
@@ -55,8 +55,13 @@ Fehlersuche am Gerät: `adb logcat -s Gedanken` mitlaufen lassen (Abläufe ohne 
 - 30.12.2026, v0.2 Einheit 1: Das App-Symbol zeigt die Liste, nur die Kachel nimmt sofort auf. Öffnet das Mikrofon gar nicht und
   sieht niemand die Meldung, bleibt "Aufnahme nicht erkannt" stehen (Punkt a aus der dritten Prüfung). Belege: check.ps1 Exit 0
   mit 136 Tests, vier eingebaute Fehler alle erkannt. Am Gerät noch nicht geprüft, das kommt nach Einheit 3.
+- 30.12.2026, v0.2 Einheit 2: "In Arbeit" mit Datenbank-Version 2 (Spalte `startedAt`). Belege: check.ps1 Exit 0 mit 148 Tests,
+  MigrationTest legt eine Datei nach dem eingecheckten Schema 1 an und vergleicht danach jedes Feld aller Zeilen, `1.json`
+  unverändert, acht eingebaute Fehler alle erkannt, vier Bilder angesehen.
 
 ## Entscheidungen
+- 30.12.2026, v0.2: "In Arbeit" gilt für die ganze Tabelle, auch für abgehakte Einträge. So bringt "Rückgängig" den Zustand
+  zurück, außer es wurde inzwischen etwas anderes begonnen.
 - 30.12.2026, v0.2: Der Nutzer will beim App-Symbol keine sofortige Aufnahme, nur bei der Kachel. Antippen des Symbols während
   einer Aufnahme in der App beendet sie, das Gesprochene wird wie beim Verlassen gesichert.
 - 29.12.2026: Jede Aufnahme hat eigenen Text und eigene Uhren (`CaptureFlow.Take`). Wer sie verlässt (Zurück, Tippen, App

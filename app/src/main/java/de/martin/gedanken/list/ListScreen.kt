@@ -1,5 +1,6 @@
 package de.martin.gedanken.list
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,9 +13,12 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.Text
@@ -27,6 +31,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -37,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import de.martin.gedanken.R
 import de.martin.gedanken.data.DayGroup
 import de.martin.gedanken.data.DayKind
+import de.martin.gedanken.data.OpenList
 import de.martin.gedanken.data.Thought
 import de.martin.gedanken.ui.BigButton
 import de.martin.gedanken.ui.DraftField
@@ -45,88 +52,125 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
+class ListActions(
+    val onCheck: (Thought) -> Unit,
+    val onUndo: () -> Unit,
+    val onEdit: (Thought) -> Unit,
+    val onStart: (Thought) -> Unit,
+    val onStop: (Thought) -> Unit,
+    val onRecord: () -> Unit,
+    val onType: () -> Unit,
+)
+
 @Composable
-fun ListScreen(
-    groups: List<DayGroup>?,
-    notice: Notice?,
-    onCheck: (Thought) -> Unit,
-    onUndo: () -> Unit,
-    onEdit: (Thought) -> Unit,
-    onRecord: () -> Unit,
-    onType: () -> Unit,
-) {
+fun ListScreen(open: OpenList?, notice: Notice?, actions: ListActions) {
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
         Box(Modifier.fillMaxWidth().weight(1f)) {
             when {
-                groups == null -> Unit // Noch nicht geladen: nichts behaupten, was gleich nicht mehr stimmt.
-                groups.isEmpty() -> Text(
+                open == null -> Unit // Noch nicht geladen: nichts behaupten, was gleich nicht mehr stimmt.
+                open.current == null && open.groups.isEmpty() -> Text(
                     stringResource(R.string.list_empty),
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.align(Alignment.Center).padding(24.dp),
                 )
-                else -> Thoughts(groups, onCheck, onEdit)
+                else -> Thoughts(open, actions)
             }
-            if (notice != null) NoticeBar(notice, onUndo, Modifier.align(Alignment.BottomCenter))
+            if (notice != null) NoticeBar(notice, actions.onUndo, Modifier.align(Alignment.BottomCenter))
         }
         Column(
             Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            BigButton(R.string.capture_new, onClick = onRecord)
-            SmallButton(R.string.capture_type, onClick = onType)
+            BigButton(R.string.capture_new, onClick = actions.onRecord)
+            SmallButton(R.string.capture_type, onClick = actions.onType)
         }
     }
 }
 
 @Composable
-private fun Thoughts(groups: List<DayGroup>, onCheck: (Thought) -> Unit, onEdit: (Thought) -> Unit) {
+private fun Thoughts(open: OpenList, actions: ListActions) {
     val listState = rememberLazyListState()
-    // Sonst bliebe ein neuer Eintrag über dem sichtbaren Bereich versteckt. Nach dem Ändern oder Abhaken bleibt die
-    // Liste dagegen stehen, wo sie war.
-    val newest = groups.first().thoughts.first().id
+    // Sonst bliebe ein neuer oder gerade begonnener Eintrag über dem sichtbaren Bereich versteckt. Nach dem Ändern oder
+    // Abhaken bleibt die Liste dagegen stehen, wo sie war.
+    val newest = listOfNotNull(open.current, open.groups.firstOrNull()?.thoughts?.first())
+        .maxWith(compareBy({ it.createdAt }, { it.id })).id
+    val current = open.current?.id ?: 0
     var lastNewest by rememberSaveable { mutableLongStateOf(newest) }
-    LaunchedEffect(newest) {
-        if (newest > lastNewest) listState.scrollToItem(0)
+    var lastCurrent by rememberSaveable { mutableLongStateOf(current) }
+    LaunchedEffect(newest, current) {
+        if (newest > lastNewest) {
+            listState.scrollToItem(0)
+            // Ein langer Eintrag in Arbeit kann den neuen verdecken.
+            if (current != 0L && !listState.shows(newest)) listState.scrollToItem(CURRENT_ITEMS)
+        } else if (current != lastCurrent && current != 0L) {
+            listState.scrollToItem(0)
+        }
         lastNewest = newest
+        lastCurrent = current
     }
 
     LazyColumn(state = listState, contentPadding = PaddingValues(top = 16.dp, bottom = 88.dp)) {
-        groups.forEach { group ->
-            item(key = group.date.toString()) {
-                Text(
-                    dayTitle(group),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.animateItem()
-                        .padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 4.dp)
-                        .semantics { heading() },
-                )
-            }
+        open.current?.let { thought ->
+            item(key = "current") { Heading(stringResource(R.string.list_current), Modifier.animateItem()) }
+            item(key = thought.id) { ThoughtRow(thought, current = true, actions, Modifier.animateItem()) }
+        }
+        open.groups.forEach { group ->
+            item(key = group.date.toString()) { Heading(dayTitle(group), Modifier.animateItem()) }
             items(group.thoughts, key = { it.id }) { thought ->
-                ThoughtRow(thought, onCheck, onEdit, Modifier.animateItem())
+                ThoughtRow(thought, current = false, actions, Modifier.animateItem())
             }
         }
     }
 }
 
+/** Überschrift und Eintrag in Arbeit, danach beginnen die Tage. */
+private const val CURRENT_ITEMS = 2
+
+private fun LazyListState.shows(key: Long): Boolean = layoutInfo.visibleItemsInfo.any {
+    it.key == key && it.offset + it.size <= layoutInfo.viewportEndOffset - layoutInfo.afterContentPadding
+}
+
 @Composable
-private fun ThoughtRow(thought: Thought, onCheck: (Thought) -> Unit, onEdit: (Thought) -> Unit, modifier: Modifier) {
+private fun Heading(text: String, modifier: Modifier) {
+    Text(
+        text,
+        style = MaterialTheme.typography.titleMedium,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = modifier
+            .padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 4.dp)
+            .semantics { heading() },
+    )
+}
+
+@Composable
+private fun ThoughtRow(thought: Thought, current: Boolean, actions: ListActions, modifier: Modifier) {
     val checkLabel = stringResource(R.string.list_check, thought.text)
-    Row(modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+    val highlight = Modifier.clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.primaryContainer)
+    Row(
+        modifier.fillMaxWidth().padding(horizontal = 12.dp).then(if (current) highlight else Modifier),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Checkbox(
             checked = false,
-            onCheckedChange = { onCheck(thought) },
+            onCheckedChange = { actions.onCheck(thought) },
             modifier = Modifier.semantics { contentDescription = checkLabel },
         )
         Box(
             contentAlignment = Alignment.CenterStart,
             modifier = Modifier.weight(1f)
-                .clickable(onClickLabel = stringResource(R.string.list_edit)) { onEdit(thought) }
+                .clickable(onClickLabel = stringResource(R.string.list_edit)) { actions.onEdit(thought) }
                 .heightIn(min = 56.dp)
                 .padding(horizontal = 4.dp, vertical = 8.dp),
         ) {
             Text(thought.text, style = MaterialTheme.typography.bodyLarge)
+        }
+        IconButton(onClick = { if (current) actions.onStop(thought) else actions.onStart(thought) }) {
+            Icon(
+                painterResource(if (current) R.drawable.ic_stop else R.drawable.ic_start),
+                contentDescription = stringResource(if (current) R.string.list_stop else R.string.list_start, thought.text),
+                tint = if (current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+            )
         }
     }
 }

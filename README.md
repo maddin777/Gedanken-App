@@ -13,6 +13,7 @@ Erkennung im Arbeitsspeicher und nie in einer Datei.
 | Gedanken einsprechen | Kachel in den Schnelleinstellungen antippen und gleich sprechen. Oder die App öffnen und "Neuer Gedanke" antippen. Nach 6 Sekunden Stille oder mit "Fertig" wird gespeichert. |
 | Gedanken tippen | "Tippen" antippen. |
 | Abhaken | Kästchen vor dem Eintrag antippen. "Rückgängig" steht danach 5 Sekunden da und gilt für den zuletzt abgehakten Eintrag. |
+| In Arbeit nehmen | Dreieck rechts am Eintrag antippen. Er steht dann ganz oben. Es ist immer nur einer, ein anderer löst ihn ab. Die zwei Striche beenden es. |
 | Text korrigieren | Eintrag antippen. |
 
 - **Gesperrtes Handy:** Die Kachel nimmt auch dann auf. Die Liste bleibt dabei verborgen.

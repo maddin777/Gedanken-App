@@ -27,12 +27,12 @@ class ListModelTest {
 
     private fun TestScope.model(): ListModel {
         val model = ListModel(dao, backgroundScope, { time }, { ZoneId.of("Europe/Berlin") }, { errors += it })
-        backgroundScope.launch { model.groups.collect {} }
+        backgroundScope.launch { model.open.collect {} }
         runCurrent()
         return model
     }
 
-    private fun ListModel.texts() = groups.value.orEmpty().flatMap { it.thoughts }.map { it.text }
+    private fun ListModel.texts() = open.value?.groups.orEmpty().flatMap { it.thoughts }.map { it.text }
 
     @Test
     fun `Abhaken blendet aus, Rückgängig holt zurück`() = runTest {
@@ -46,6 +46,53 @@ class ListModelTest {
         runCurrent()
         assertEquals(listOf("Brot", "Milch"), model.texts())
         assertEquals(null, model.notice.value)
+    }
+
+    @Test
+    fun `in Arbeit steht ein Eintrag für sich, ein anderer löst ihn ab, Beenden bringt ihn zu seinem Tag zurück`() = runTest {
+        val model = model()
+        model.start(milk)
+        runCurrent()
+        assertEquals("Milch", model.open.value!!.current?.text)
+        assertEquals(listOf("Brot"), model.texts())
+
+        model.start(bread)
+        runCurrent()
+        assertEquals("Brot", model.open.value!!.current?.text)
+        assertEquals(listOf("Milch"), model.texts())
+
+        model.stop(bread)
+        runCurrent()
+        assertEquals(null, model.open.value!!.current)
+        assertEquals(listOf("Brot", "Milch"), model.texts())
+        assertEquals(null, model.notice.value)
+    }
+
+    @Test
+    fun `in Arbeit abhaken, Rückgängig bringt es in Arbeit zurück, Textändern lässt es in Arbeit`() = runTest {
+        val model = model()
+        model.start(milk)
+        runCurrent()
+        model.check(model.open.value!!.current!!)
+        runCurrent()
+        assertEquals(null, model.open.value!!.current)
+        model.undo()
+        runCurrent()
+        model.edit(model.open.value!!.current!!)
+        model.changeEdit("Hafermilch")
+        model.saveEdit()
+        runCurrent()
+        assertEquals("Hafermilch", model.open.value!!.current?.text)
+    }
+
+    @Test
+    fun `Beginnen eines verschwundenen Eintrags gilt als Fehler und lässt den anderen in Arbeit`() = runTest {
+        val model = model()
+        model.start(milk)
+        model.start(Thought(99, "gibt es nicht", time))
+        runCurrent()
+        assertEquals(Notice.Failed, model.notice.value)
+        assertEquals("Milch", model.open.value!!.current?.text)
     }
 
     @Test
@@ -80,10 +127,10 @@ class ListModelTest {
     @Test
     fun `nach Mitternacht wird aus Heute Gestern, auch bei offener Liste`() = runTest {
         val model = model()
-        assertEquals(DayKind.TODAY, model.groups.value!!.single().kind)
+        assertEquals(DayKind.TODAY, model.open.value!!.groups.single().kind)
         time = time.plusSeconds(180)
         advanceTimeBy(1.minutes + 1.milliseconds)
-        assertEquals(DayKind.YESTERDAY, model.groups.value!!.single().kind)
+        assertEquals(DayKind.YESTERDAY, model.open.value!!.groups.single().kind)
     }
 
     @Test

@@ -8,6 +8,14 @@ enum class DayKind { TODAY, YESTERDAY, OTHER }
 
 data class DayGroup(val date: LocalDate, val kind: DayKind, val thoughts: List<Thought>)
 
+/** Was die Liste zeigt. [current] ist in Arbeit und steht dann nicht noch einmal unter seinem Tag. */
+data class OpenList(val current: Thought?, val groups: List<DayGroup>)
+
+fun openList(thoughts: List<Thought>, now: Instant, zone: ZoneId): OpenList {
+    val current = thoughts.filter { it.startedAt != null }.maxByOrNull { it.startedAt!! }
+    return OpenList(current, groupByDay(thoughts.filter { it != current }, now, zone))
+}
+
 /**
  * Gruppiert nach Kalendertag der Aufnahme, neueste zuerst. Gerechnet wird mit Kalendertagen und nicht mit
  * 24 Stunden, weil Tage bei der Zeitumstellung 23 oder 25 Stunden lang sind.

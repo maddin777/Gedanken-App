@@ -82,6 +82,44 @@ class ListScreenTest {
     }
 
     @Test
+    fun `in Arbeit nehmen zeigt den Eintrag oben, Beenden und Abhaken gehen auch, wenn er der einzige ist`() {
+        val dao = show(thought(1, "Milch", 1))
+        compose.onNodeWithText("In Arbeit").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Milch in Arbeit nehmen").performClick()
+        compose.onNodeWithText("In Arbeit").assertIsDisplayed()
+        compose.onNodeWithText("Milch").assertIsDisplayed()
+        compose.onNodeWithText("Heute").assertDoesNotExist()
+        compose.onNodeWithText("Nichts offen.").assertDoesNotExist()
+
+        compose.onNodeWithContentDescription("Milch nicht mehr in Arbeit").performClick()
+        compose.onNodeWithText("In Arbeit").assertDoesNotExist()
+        compose.onNodeWithText("Heute").assertIsDisplayed()
+
+        compose.onNodeWithContentDescription("Milch in Arbeit nehmen").performClick()
+        compose.onNodeWithContentDescription("Milch abhaken").performClick()
+        compose.onNodeWithText("Nichts offen.").assertIsDisplayed()
+        assertEquals(now, dao.all.value.single().doneAt)
+    }
+
+    @Test
+    fun `weit unten begonnen ist der Eintrag gleich oben zu sehen`() {
+        show(*sixty())
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Eintrag 5"))
+        compose.onNodeWithContentDescription("Eintrag 5 in Arbeit nehmen").performClick()
+        compose.onNodeWithText("In Arbeit").assertIsDisplayed()
+        compose.onNodeWithText("Eintrag 5").assertIsDisplayed()
+    }
+
+    @Test
+    fun `neuer Eintrag ist auch neben einem sehr langen in Arbeit zu sehen`() {
+        val long = Thought(500, "sehr lang\n".repeat(80), now.minusSeconds(60), startedAt = now)
+        val dao = show(long, *sixty())
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Eintrag 5"))
+        compose.runOnIdle { dao.all.value += Thought(1000, "ganz neu", now) }
+        compose.onNodeWithText("ganz neu").assertIsDisplayed()
+    }
+
+    @Test
     fun `Abhaken lässt den Eintrag verschwinden, Rückgängig holt ihn zurück`() {
         show(thought(1, "Milch", 1), thought(2, "Brot", 2))
         compose.onNodeWithContentDescription("Milch abhaken").performClick()

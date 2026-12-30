@@ -1,10 +1,10 @@
 package de.martin.gedanken.list
 
 import androidx.lifecycle.ViewModel
-import de.martin.gedanken.data.DayGroup
+import de.martin.gedanken.data.OpenList
 import de.martin.gedanken.data.Thought
 import de.martin.gedanken.data.ThoughtDao
-import de.martin.gedanken.data.groupByDay
+import de.martin.gedanken.data.openList
 import java.time.Instant
 import java.time.ZoneId
 import kotlin.time.Duration.Companion.minutes
@@ -49,8 +49,8 @@ class ListModel(
     }
 
     /** Leer (null) heißt: noch nicht geladen. */
-    val groups: StateFlow<List<DayGroup>?> =
-        combine(dao.observeOpen(), everyMinute) { thoughts, _ -> groupByDay(thoughts, now(), zone()) }
+    val open: StateFlow<OpenList?> =
+        combine(dao.observeOpen(), everyMinute) { thoughts, _ -> openList(thoughts, now(), zone()) }
             .stateIn(scope, SharingStarted.WhileSubscribed(), null)
 
     private val mutableEditing = MutableStateFlow<Editing?>(null)
@@ -71,6 +71,11 @@ class ListModel(
         show(null)
         write({ dao.restore(done.thought.id) }) { log("Zurückgeholt: Eintrag ${done.thought.id}") }
     }
+
+    /** Beginnt einen Eintrag und beendet damit den bisherigen. */
+    fun start(thought: Thought) = write({ dao.start(thought.id, now()) }) { log("In Arbeit: Eintrag ${thought.id}") }
+
+    fun stop(thought: Thought) = write({ dao.stop(thought.id) }) { log("Nicht mehr in Arbeit: Eintrag ${thought.id}") }
 
     fun edit(thought: Thought) {
         mutableEditing.value = Editing(thought)

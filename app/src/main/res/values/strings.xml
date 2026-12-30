@@ -20,6 +20,9 @@
 
     <string name="list_today">Heute</string>
     <string name="list_yesterday">Gestern</string>
+    <string name="list_current">In Arbeit</string>
+    <string name="list_start">%1$s in Arbeit nehmen</string>
+    <string name="list_stop">%1$s nicht mehr in Arbeit</string>
     <string name="list_empty">Nichts offen.</string>
     <string name="list_check">%1$s abhaken</string>
     <string name="list_edit">Text ändern</string>

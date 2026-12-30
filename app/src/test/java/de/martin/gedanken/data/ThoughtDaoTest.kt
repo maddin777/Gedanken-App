@@ -146,6 +146,48 @@ class ThoughtDaoTest {
         assertEquals(null, dao.observeOpen().first()[1].doneAt)
     }
 
+    private suspend fun started() = dao.observeOpen().first().filter { it.startedAt != null }.map { it.text }
+
+    @Test
+    fun `höchstens ein Eintrag ist in Arbeit, ein anderer löst ihn ab`() = runTest {
+        val a = dao.insert(Thought(text = "A", createdAt = nine))
+        val b = dao.insert(Thought(text = "B", createdAt = ten))
+        assertEquals(1, dao.start(a, ten))
+        assertEquals(listOf("A"), started())
+        assertEquals("ein Treffer, auch wenn dabei ein anderer endet", 1, dao.start(b, eleven))
+        assertEquals(listOf("B"), started())
+        assertEquals(eleven, dao.observeOpen().first().first().startedAt)
+        assertEquals(1, dao.stop(b))
+        assertEquals(emptyList<String>(), started())
+    }
+
+    @Test
+    fun `lässt sich ein Eintrag nicht beginnen, bleibt der bisherige in Arbeit`() = runTest {
+        val a = dao.insert(Thought(text = "A", createdAt = nine))
+        val done = dao.insert(Thought(text = "fertig", createdAt = ten))
+        dao.markDone(done, eleven)
+        dao.start(a, ten)
+        assertEquals(0, dao.start(99, eleven))
+        assertEquals(0, dao.start(done, eleven))
+        assertEquals(listOf("A"), started())
+    }
+
+    @Test
+    fun `Zurückholen bringt in Arbeit nur zurück, wenn inzwischen nichts anderes begonnen wurde`() = runTest {
+        val a = dao.insert(Thought(text = "A", createdAt = nine))
+        val b = dao.insert(Thought(text = "B", createdAt = ten))
+        dao.start(a, ten)
+        dao.markDone(a, eleven)
+        assertEquals(emptyList<String>(), started())
+        dao.restore(a)
+        assertEquals(listOf("A"), started())
+
+        dao.markDone(a, eleven)
+        dao.start(b, eleven)
+        dao.restore(a)
+        assertEquals(listOf("B"), started())
+    }
+
     @Test
     fun `unbekannter Eintrag meldet null Treffer`() = runTest {
         assertEquals(0, dao.replaceText(99, "x", "y"))

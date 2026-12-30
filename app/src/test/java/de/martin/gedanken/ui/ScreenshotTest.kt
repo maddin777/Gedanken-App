@@ -11,11 +11,12 @@ import de.martin.gedanken.capture.CaptureActions
 import de.martin.gedanken.capture.CaptureScreen
 import de.martin.gedanken.capture.CaptureState
 import de.martin.gedanken.capture.Problem
-import de.martin.gedanken.data.DayGroup
 import de.martin.gedanken.data.Thought
-import de.martin.gedanken.data.groupByDay
+import de.martin.gedanken.data.OpenList
+import de.martin.gedanken.data.openList
 import de.martin.gedanken.list.EditScreen
 import de.martin.gedanken.list.Editing
+import de.martin.gedanken.list.ListActions
 import de.martin.gedanken.list.ListScreen
 import de.martin.gedanken.list.Notice
 import java.io.File
@@ -52,29 +53,39 @@ class ScreenshotTest {
         "Idee für ein Geschenk: ein Kochkurs für zwei Personen" to 22L,
         "Nachschauen, warum das WLAN im Schlafzimmer so langsam ist" to 24L * 5,
     ).mapIndexed { i, (text, hours) -> Thought(i + 1L, text, now.minusSeconds(hours * 3600)) }
-    private val groups = groupByDay(thoughts, now, ZoneId.of("Europe/Berlin"))
+    private val zone = ZoneId.of("Europe/Berlin")
+    private val open = openList(thoughts, now, zone)
+    private val working = openList(thoughts.map { if (it.id == 3L) it.copy(startedAt = now) else it }, now, zone)
     private val noActions = CaptureActions({}, {}, {}, {}, {}, {})
 
     @Composable
-    private fun List(groups: List<DayGroup>, notice: Notice? = null) = ListScreen(groups, notice, {}, {}, {}, {}, {})
+    private fun List(open: OpenList, notice: Notice? = null) =
+        ListScreen(open, notice, ListActions({}, {}, {}, {}, {}, {}, {}))
 
     @Test
-    fun listeHell() = shot("liste-hell") { List(groups) }
+    fun listeHell() = shot("liste-hell") { List(open) }
 
     @Test
     @Config(qualifiers = "+night")
-    fun listeDunkel() = shot("liste-dunkel") { List(groups) }
+    fun listeDunkel() = shot("liste-dunkel") { List(open) }
 
     @Test
-    fun listeLeer() = shot("liste-leer") { List(emptyList()) }
+    fun listeLeer() = shot("liste-leer") { List(OpenList(null, emptyList())) }
 
     @Test
-    fun rueckgaengig() = shot("liste-rueckgaengig") { List(groups, Notice.Done(thoughts[0])) }
+    fun inArbeitHell() = shot("in-arbeit-hell") { List(working) }
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun inArbeitDunkel() = shot("in-arbeit-dunkel") { List(working) }
+
+    @Test
+    fun rueckgaengig() = shot("liste-rueckgaengig") { List(open, Notice.Done(thoughts[0])) }
 
     @Test
     fun grosseSchrift() {
         RuntimeEnvironment.setFontScale(2f)
-        shot("liste-grosse-schrift") { List(groups, Notice.Done(thoughts[0])) }
+        shot("liste-grosse-schrift") { List(working, Notice.Done(thoughts[0])) }
     }
 
     @Test
