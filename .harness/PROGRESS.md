@@ -4,12 +4,11 @@
 > Nach jeder fertigen Einheit aktualisieren. Eine frische Sitzung muss allein hieraus weitermachen koennen.
 
 ## Aktuell
-Vertrag v0.2 ist seit 30.12.2026 `aktiv`. Nächste Einheit steht im Plan. Auf dem Pixel ist Version 0.2.0 (40aa1f4) installiert.
-Vorher gesichert: `files/sicherung-v0.1/` im App-Ordner (alle drei Datenbankdateien, geprüft: 30 Einträge, 4 offen, 26 erledigt,
-Prüfsumme 52ef810a573e1c65). Die Umstellung ist gelaufen, alle 30 Einträge sind unverändert. Die Sicherung ist der einzige Rückweg,
-Version 0.1 öffnet die neue Datenbank nicht. GitHub ist auf Wunsch des Nutzers seit 30.12.2026 öffentlich, gepusht bis 3d50742. Weiterer Push nur auf Anweisung. Offene Kleinigkeiten aus v0.1 stehen unter Entscheidungen (30.12.2026).
+Kein aktiver Vertrag, v0.2 ist abgeschlossen. Auf dem Pixel ist Version 0.2.0 (40aa1f4) installiert. GitHub ist auf Wunsch des Nutzers
+seit 30.12.2026 öffentlich, gepusht bis 3d50742. Push nur auf Anweisung. Offene Kleinigkeiten stehen unter Entscheidungen.
+Auf dem Handy liegt `files/sicherung-v0.1/` (Datenbank vor der Umstellung, 30 Einträge). Version 0.1 öffnet die neue Datenbank nicht.
 Nach gewollten Änderungen am Aussehen Soll-Bilder neu aufnehmen (`gradlew testDebugUnitTest -PneueBilder`) und ansehen.
-In der Datenbank auf dem Handy stehen schon echte Einträge des Nutzers: nur mit `adb install -r` aktualisieren, nie
+In der Datenbank auf dem Handy stehen echte Einträge des Nutzers: nur mit `adb install -r` aktualisieren, nie
 deinstallieren oder App-Daten löschen.
 Fehlersuche am Gerät: `adb logcat -s Gedanken` mitlaufen lassen (Abläufe ohne Text), der Speicher reicht nur 1,5 Minuten.
 
@@ -22,7 +21,7 @@ Fehlersuche am Gerät: `adb logcat -s Gedanken` mitlaufen lassen (Abläufe ohne 
 - [x] 3. ⏸ Rückblick "Geschafft" (Heute, Diese Woche), wieder öffnen möglich; danach Datenbank auf dem Handy sichern und App aktualisieren | Beleg: ReviewTest (Wochenanfang, Mitternacht, Zeitumstellung), ScreenshotTest, Einträge vor und nach dem Update gezählt
 - [x] 4. ⏸ Drive-Probe mit Testdaten am Pixel: Datei anlegen, nach App-Neustart überschreiben, kürzerer Inhalt, offline schreiben, in Google Tabellen öffnen | Beleg: docs/driveprobe.md vollständig mit Urteil; wird bei beiden Urteilen abgehakt
 - [x] 5. Abgleich nach Drive: Excel-Datei erzeugen, nach Änderungen schreiben, Fehler zeigen und nachholen, Einrichten und Abschalten | Beleg: XlsxTest, DriveSyncTest, ListScreenTest, ManifestPermissionTest (weiter kein INTERNET)
-- [ ] 6. Durchlauf am Gerät mit dem Nutzer, README und Projektkarte, Gesamt-Check, `/harness-abschluss` | Beleg: docs/geraetetest.md, check.ps1 Exit 0, Prüfer-Urteil BESTANDEN
+- [x] 6. Durchlauf am Gerät mit dem Nutzer, README und Projektkarte, Gesamt-Check, `/harness-abschluss` | Beleg: docs/geraetetest.md, check.ps1 Exit 0, Prüfer-Urteil BESTANDEN
 
 ## Erledigt
 - 29.12.2026, Einheit 1: Projektgerüst und `check.ps1` (testDebugUnitTest, lintDebug, assembleDebug). Belege:
@@ -70,6 +69,9 @@ Fehlersuche am Gerät: `adb logcat -s Gedanken` mitlaufen lassen (Abläufe ohne 
   jeder Änderung und beim Öffnen, prüft die Ankunft, warnt und holt nach. Bildschirm "Drive" zum Einrichten und Abschalten. Belege:
   check.ps1 Exit 0 mit 199 Tests, zwölf Gegenproben alle rot, Datei mit LibreOffice gelesen, Soll-Bilder angesehen. Am Gerät noch
   nicht probiert, das gehört zu Einheit 6.
+- 30.12.2026, v0.2 Einheit 6 (c80ef63 bis zum Abschluss): Zwei Durchläufe am Gerät mit dem Nutzer, auch nach Neustart. Dabei die
+  vorgehende Handy-Uhr gefunden und behoben. README und Projektkarte. Prüfer zweimal BESTANDEN, stille Fehler 0 hoch, vier Befunde
+  behoben. Belege: docs/geraetetest.md, check.ps1 Exit 0 mit 209 Tests, 28 Gegenproben für den Abgleich alle rot.
 
 ## Entscheidungen
 - 30.12.2026, v0.2, Prüfung von 4879782: BESTANDEN (frischer Klon, 201 Tests, zehn Gegenproben rot), stille Fehler 0 hoch, 3 mittel,
@@ -81,8 +83,12 @@ Fehlersuche am Gerät: `adb logcat -s Gedanken` mitlaufen lassen (Abläufe ohne 
   B an, gilt B als gespeichert, auch bei richtiger Uhr. (3) Uhr geht vor und nur mobile Daten: bleibt auf "Unterwegs".
   (4) Drive-Aufrufe ohne Zeitgrenze. (5) Nach einer Neuinstallation überschreibt die leere Liste eine alte Tabelle, wenn man sie
   wählt, das steht in der README.
+  Nachprüfung von 40aa1f4: BESTANDEN. Ebenfalls offen: (6) Nennt Drive nach beschädigter Liste und Abschalten keine Größe, gilt die
+  alte Tabelle als leer und ließe sich überschreiben. Beobachtet wurde bei beschriebenen Dateien immer eine Größe. (7) Nach vollem
+  Speicher verschwindet der rote Text bei "Nochmal versuchen" erst nach dem Schreiben, und ein alter Hinweis bleibt daneben stehen.
+  (8) Kein eigener Test dafür, dass eine neue Fassung `onlineMillis` zurücksetzt.
 - 30.12.2026, v0.2 Einheit 5, Umsetzung: Neue Berechtigung `ACCESS_NETWORK_STATE` (nur nachsehen, ob es WLAN gibt), weiter kein
-  INTERNET. Gewarnt wird erst, wenn eine Fassung zehn Minuten unterwegs ist und es zuletzt 30 Sekunden am Stück WLAN gab. Wer nur
+  INTERNET. Gewarnt wird erst, wenn eine Fassung zehn Minuten unterwegs ist und es in der Zeit insgesamt 30 Sekunden WLAN gab. Wer nur
   mobile Daten nutzt, bekommt deshalb nie die Warnung "kommt nicht an", nur "Unterwegs zu Drive".
 - 30.12.2026, v0.2 Einheit 5, bekannte Grenzen: (1) Speichert Google Tabellen oder jemand anders die Datei, während eine Fassung
   unterwegs ist, kann "gespeichert" zu früh dastehen. (2) Geht die Uhr des Handys nach, kann

@@ -23,8 +23,9 @@ wird nur Text. Der Ton liegt bis zur Erkennung im Arbeitsspeicher und nie in ein
 - **Mittendrin weg:** Verlässt du die App, sobald "Ich höre zu" dasteht, erscheint die Aufnahme sofort in der Liste. Solange
   noch kein Wort erkannt ist, heißt sie "Aufnahme noch ohne Text", danach steht dort der Text. Hört die Erkennung keine
   Worte, verschwindet der Eintrag wieder. Das kann auch bei sehr undeutlicher Sprache passieren.
-- **Wenn es nicht klappt:** "Aufnahme nicht erkannt" heißt, die Erkennung ist gescheitert. Bleibt "Aufnahme noch ohne Text"
-  stehen, hat Android die App vorher beendet. In beiden Fällen ist der Ton weg, der Eintrag erinnert nur daran.
+- **Wenn es nicht klappt:** "Aufnahme nicht erkannt" heißt, die Erkennung ist gescheitert, oder du bist weggegangen, bevor
+  das Mikrofon offen war. Bleibt "Aufnahme noch ohne Text" stehen, hat Android die App vorher beendet. Der Text ist dann weg, der
+  Eintrag erinnert nur daran.
 - **Nach einem Neustart:** Das Handy einmal entsperren, vorher geht die Kachel nicht. Die Spracherkennung lädt danach gut
   20 Sekunden. Sprechen geht trotzdem sofort, sobald "Ich höre zu" dasteht. Der Text kommt später.
 
