@@ -16,6 +16,7 @@ import de.martin.gedanken.data.OpenList
 import de.martin.gedanken.data.openList
 import de.martin.gedanken.data.review
 import de.martin.gedanken.drive.DriveActions
+import de.martin.gedanken.drive.DriveProblem
 import de.martin.gedanken.drive.DriveScreen
 import de.martin.gedanken.drive.DriveState
 import de.martin.gedanken.list.EditScreen
@@ -73,7 +74,7 @@ class ScreenshotTest {
         ListScreen(open, doneToday = 3, driveNeedsUser, notice, ListActions({}, {}, {}, {}, {}, {}, {}, {}, {}))
 
     @Composable
-    private fun Drive(state: DriveState, choiceFailed: Boolean = false) = DriveScreen(state, choiceFailed, DriveActions({}, {}, {}, {}))
+    private fun Drive(state: DriveState, problem: DriveProblem? = null) = DriveScreen(state, problem, DriveActions({}, {}, {}, {}))
 
     @Test
     fun listeHell() = shot("liste-hell") { List(open) }
@@ -97,19 +98,19 @@ class ScreenshotTest {
     fun listeMitDriveWarnung() = shot("liste-drive-warnung-dunkel") { List(open, driveNeedsUser = true) }
 
     @Test
-    fun driveAus() = shot("drive-aus") { Drive(DriveState.Off, choiceFailed = true) }
+    fun driveAus() = shot("drive-aus") { Drive(DriveState.Off, DriveProblem.NOT_DRIVE) }
 
     @Test
     fun driveGespeichert() = shot("drive-gespeichert") { Drive(DriveState.Saved(now)) }
 
     @Test
     @Config(qualifiers = "+night")
-    fun driveKommtNichtAn() = shot("drive-kommt-nicht-an-dunkel") { Drive(DriveState.Missing) }
+    fun driveKommtNichtAn() = shot("drive-kommt-nicht-an-dunkel") { Drive(DriveState.Missing, DriveProblem.NOT_SAVED) }
 
     @Test
     fun driveGrosseSchrift() {
         RuntimeEnvironment.setFontScale(2f)
-        shot("drive-grosse-schrift") { Drive(DriveState.Protected) }
+        shot("drive-grosse-schrift") { Drive(DriveState.Protected, DriveProblem.HAS_CONTENT) }
     }
 
     @Test

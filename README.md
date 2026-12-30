@@ -41,8 +41,10 @@ App `Gedanken.xlsx` nach jeder Änderung neu, mit allen offenen und erledigten G
 - **Stand:** Unter "Drive" steht "In Drive gespeichert" mit Uhrzeit oder "Unterwegs zu Drive". Ohne Internet kommt sie später an.
   Ob es die Datei noch gibt, merkt die App erst bei der nächsten Änderung.
 - **Wenn etwas nicht klappt:** Dann steht über der Liste "Die Tabelle in Drive ist nicht aktuell". Antippen zeigt, was zu tun
-  ist. Kommt die Tabelle nicht an, erscheint die Warnung frühestens nach zehn Minuten, und nur wenn die App dann mindestens
-  30 Sekunden im WLAN offen ist.
+  ist. Kommt die Tabelle nicht an, erscheint die Warnung frühestens nach zehn Minuten, und nur wenn die App in der Zeit
+  insgesamt 30 Sekunden mit WLAN gelaufen ist. Mehrere kurze Besuche zählen zusammen.
+- **Beschädigte Liste:** Geht die Liste auf dem Handy kaputt, bleibt die Tabelle als Sicherung stehen. Die App schreibt dann nur
+  in eine neue Datei.
 - **Papierkorb:** Liegt die Tabelle in Drive im Papierkorb, schreibt die App dort weiter und merkt es nicht.
 - **Abschalten:** "Abgleich abschalten" beendet das Schreiben. Die Tabelle bleibt in Drive, bis du sie dort löschst.
 

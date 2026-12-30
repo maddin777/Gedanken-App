@@ -176,7 +176,10 @@ class CaptureFlow(
         left = true
         when (state.value) {
             is CaptureState.Listening -> {
+                // Wer schon losgesprochen hat, obwohl das Mikrofon noch nicht offen war, hält den Gedanken für gesichert.
+                take?.takeIf { !it.micReady && it.age() >= MIC_LATE.inWholeMilliseconds }?.let { failedAt = it.startedAt }
                 letGo()
+                noteFailure()
                 mutableState.value = CaptureState.Idle
             }
             is CaptureState.Typing -> {
@@ -219,7 +222,7 @@ class CaptureFlow(
     /** Eine Aufnahme mit eigenem Text und eigenen Uhren, auf dem Bildschirm oder im Hintergrund. */
     private inner class Take {
         private val speech = newSpeech()
-        private val startedAt = now()
+        val startedAt = now()
         private val transcript = Transcript()
         private var timer: Job? = null
         private var finishing = false
@@ -380,7 +383,7 @@ class CaptureFlow(
             }
         }
 
-        private fun age() = Duration.between(startedAt, now()).toMillis()
+        fun age() = Duration.between(startedAt, now()).toMillis()
 
         private fun after(time: KotlinDuration, action: () -> Unit) {
             timer?.cancel()
@@ -434,6 +437,9 @@ class CaptureFlow(
     companion object {
         /** So lange darf das Öffnen des Mikrofons dauern. */
         val START_TIMEOUT = 5.seconds
+
+        /** Öffnet sonst nach 0,1 bis 0,3 s. Wer vorher weggeht, hat sich vertippt und nichts gesagt. */
+        val MIC_LATE = 1.seconds
 
         /** Ein entladener Erkenner braucht gut 1 s, erst danach gibt es einen Hinweis. */
         val SLOW_START = 3.seconds

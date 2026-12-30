@@ -2,6 +2,7 @@ package de.martin.gedanken.drive
 
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
@@ -29,6 +30,11 @@ class SafDriveFile(context: Context) : DriveFile {
             if (it.moveToFirst() && !it.isNull(0)) it.getLong(0) else null
         }
 
+    override fun hasContent(uri: String): Boolean =
+        resolver.query(Uri.parse(uri), arrayOf(Document.COLUMN_SIZE), null, null, null)?.use {
+            it.moveToFirst() && !it.isNull(0) && it.getLong(0) > 0
+        } ?: false
+
     private companion object {
         const val READ_WRITE = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
     }
@@ -41,8 +47,8 @@ fun isOnlineByWifi(context: Context): Boolean {
         network.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
 }
 
-class PreferencesSyncStore(context: Context) : SyncStore {
-    private val preferences = context.getSharedPreferences("drive", Context.MODE_PRIVATE)
+class PreferencesSyncStore(private val preferences: SharedPreferences) : SyncStore {
+    constructor(context: Context) : this(context.getSharedPreferences("drive", Context.MODE_PRIVATE))
 
     override fun load(): SyncRecord? = with(preferences) {
         fun time(key: String) = if (contains(key)) getLong(key, 0) else null
@@ -59,10 +65,22 @@ class PreferencesSyncStore(context: Context) : SyncStore {
             ambiguous = getBoolean("ambiguous", false),
             doubt = getBoolean("doubt", false),
             missing = getBoolean("missing", false),
+            onlineMillis = getLong("onlineMillis", 0),
         )
     }
 
     override fun save(record: SyncRecord?) {
+        val old = load()
+        if (!put(record)) {
+            // SharedPreferences zeigt den neuen Stand trotzdem schon. Zurück, sonst hält die App etwas für erledigt, das nach dem
+            // nächsten Start wieder anders ist.
+            put(old)
+            throw IOException("Merkzettel für Drive nicht gespeichert")
+        }
+    }
+
+    /** Falsch, wenn es nicht auf der Platte ankam. */
+    private fun put(record: SyncRecord?): Boolean {
         val editor = preferences.edit().clear()
         if (record != null) {
             fun time(key: String, value: Long?) = value?.let { editor.putLong(key, it) }
@@ -78,8 +96,9 @@ class PreferencesSyncStore(context: Context) : SyncStore {
             time("pendingSince", record.pendingSince)
             time("before", record.before)
             time("writtenAt", record.writtenAt)
+            time("onlineMillis", record.onlineMillis)
         }
         // Nicht apply: Nach dem Abschalten darf auch ein Absturz den alten Ort nicht zurückbringen.
-        if (!editor.commit()) throw IOException("Merkzettel für Drive nicht gespeichert")
+        return editor.commit()
     }
 }

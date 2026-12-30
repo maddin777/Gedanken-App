@@ -510,6 +510,33 @@ class CaptureFlowTest {
     }
 
     @Test
+    fun `weggegangen, während das Mikrofon noch hängt, hält ein Eintrag die Aufnahme fest`() = runTest {
+        val flow = flow()
+        flow.start()
+        time = time.plusMillis(300)
+        flow.leave()
+        settle(flow)
+        assertTrue("gleich wieder weg, da war noch nichts", saved.isEmpty())
+
+        flow.start()
+        val begin = time
+        time = time.plusSeconds(3)
+        flow.leave()
+        flow.close()
+        assertEquals(Idle, settle(flow))
+        assertEquals(listOf("nicht erkannt"), texts())
+        assertEquals(begin, saved.single().createdAt)
+        assertEquals(false, speech.active)
+
+        flow.start()
+        time = time.plusSeconds(3)
+        flow.type()
+        flow.leave()
+        settle(flow)
+        assertEquals("wer selbst tippen will, braucht keinen", 1, saved.size)
+    }
+
+    @Test
     fun `wer nach der Meldung tippt oder neu spricht, bekommt keinen zusätzlichen Eintrag`() = runTest {
         val flow = flow()
         fun fail() {

@@ -44,6 +44,8 @@
     <string name="drive_choose">Ort in Drive wählen</string>
     <string name="drive_choose_again">Ort neu wählen</string>
     <string name="drive_choice_failed">Das hat nicht geklappt. Bitte wähle einen Ort in Google Drive.</string>
+    <string name="drive_has_content">In dieser Datei steht schon etwas, vielleicht ist es deine letzte Sicherung. Bitte speichere unter einem neuen Namen.</string>
+    <string name="drive_not_saved">Das hat nicht geklappt, es gilt weiter die alte Einstellung. Vielleicht ist der Speicher voll. Versuche es bitte noch einmal.</string>
     <string name="drive_saved">In Drive gespeichert.\nStand: %1$s</string>
     <string name="drive_sending">Unterwegs zu Drive. Ohne Internet kommt die Tabelle an, sobald das Handy wieder online ist.</string>
     <string name="drive_failed">Die Tabelle ließ sich nicht schreiben. An deiner Liste auf dem Handy hat das nichts geändert.</string>

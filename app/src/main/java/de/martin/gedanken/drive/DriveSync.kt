@@ -2,6 +2,7 @@ package de.martin.gedanken.drive
 
 import de.martin.gedanken.data.Thought
 import de.martin.gedanken.data.ThoughtDao
+import java.io.IOException
 import java.time.Instant
 import java.time.ZoneId
 import kotlin.time.Duration
@@ -50,7 +51,13 @@ interface DriveFile {
 
     /** Änderungszeit laut Drive, null heißt unbekannt. */
     fun changedAt(uri: String): Long?
+
+    /** Steht schon etwas darin? Eine frisch angelegte Datei ist leer. */
+    fun hasContent(uri: String): Boolean
 }
+
+/** Warum die letzte Eingabe auf dem Drive-Bildschirm nicht gewirkt hat. Es gilt dann weiter, was vorher galt. */
+enum class DriveProblem { NOT_DRIVE, HAS_CONTENT, NOT_SAVED }
 
 /** Was über das Ende der App hinaus bekannt sein muss. Zeiten in Epochen-Millisekunden. */
 data class SyncRecord(
@@ -72,6 +79,8 @@ data class SyncRecord(
     /** Sie ist gesprungen, aber für welche Fassung, ist nicht zu erkennen. */
     val doubt: Boolean = false,
     val missing: Boolean = false,
+    /** So lange war seit [pendingSince] schon jemand mit WLAN dabei, über alle Starts der App zusammen. */
+    val onlineMillis: Long = 0,
 )
 
 interface SyncStore {
@@ -107,11 +116,14 @@ class DriveSync(
     private var latest: List<Thought>? = null
     private var unreadable = false
 
+    /** Der Merkzettel ließ sich nicht speichern, zuletzt Geschriebenes ist also unbekannt. */
+    private var stuck = false
+
     private val mutableState = MutableStateFlow(stateOf(store.load()))
     val state: StateFlow<DriveState> = mutableState.asStateFlow()
 
-    private val mutableChoiceFailed = MutableStateFlow(false)
-    val choiceFailed: StateFlow<Boolean> = mutableChoiceFailed.asStateFlow()
+    private val mutableProblem = MutableStateFlow<DriveProblem?>(null)
+    val problem: StateFlow<DriveProblem?> = mutableProblem.asStateFlow()
 
     /** Einmal beim Start der App, auch wenn nur die Kachel sie startet. */
     fun start() {
@@ -132,7 +144,8 @@ class DriveSync(
         throw e
     } catch (e: Exception) {
         onError(e)
-        mutableState.value = DriveState.Failed
+        stuck = true
+        show()
     }
 
     /** Holt nach, was offen ist. Auch bei jedem Öffnen der App, denn Android lässt sie im Hintergrund oft einfrieren. */
@@ -160,48 +173,70 @@ class DriveSync(
     }
 
     /** [uri] kommt aus der Dateiauswahl. Klappt es nicht, bleibt der bisherige Ort. */
-    fun choose(uri: String) {
-        mutableChoiceFailed.value = false
+    fun choose(uri: String) = change {
+        val problem = mutex.withLock { keep(uri) }
+        if (problem == null) refresh() else mutableProblem.value = problem
+    }
+
+    fun turnOff() = change {
+        // Wartet einen laufenden Schreibvorgang ab, sonst legte der den Merkzettel wieder an.
+        mutex.withLock { forget() }
+    }
+
+    private fun change(action: suspend () -> Unit) {
+        mutableProblem.value = null
         scope.launch {
-            guarded {
-                val kept = mutex.withLock { keep(uri) }
-                if (kept) refresh() else mutableChoiceFailed.value = true
+            try {
+                action()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                onError(e)
+                mutableProblem.value = DriveProblem.NOT_SAVED
             }
         }
     }
 
-    private suspend fun keep(uri: String): Boolean {
-        val old = store.load()?.uri
-        val kept = try {
-            withContext(io) { file.isDrive(uri).also { if (it) file.keep(uri) } }
+    private suspend fun keep(uri: String): DriveProblem? {
+        val old = store.load()
+        try {
+            val refused = withContext(io) {
+                when {
+                    !file.isDrive(uri) -> DriveProblem.NOT_DRIVE
+                    isBackup(uri, old) -> DriveProblem.HAS_CONTENT
+                    else -> null.also { file.keep(uri) }
+                }
+            }
+            if (refused != null) return refused
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             onError(e)
-            false
+            return DriveProblem.NOT_DRIVE
         }
-        if (!kept) return false
-        store.save(SyncRecord(uri, setUpAt = now().toEpochMilli()))
-        if (old != null && old != uri) release(old)
+        try {
+            save(SyncRecord(uri, setUpAt = now().toEpochMilli()))
+        } catch (e: IOException) {
+            if (old?.uri != uri) release(uri)
+            throw e
+        }
+        if (old != null && old.uri != uri) release(old.uri)
         log("Drive: Ort gewählt")
         show()
-        return true
+        return null
     }
 
-    fun turnOff() {
-        mutableChoiceFailed.value = false
-        scope.launch {
-            // Wartet einen laufenden Schreibvorgang ab, sonst legte der den Merkzettel wieder an.
-            guarded { mutex.withLock { forget() } }
-        }
-    }
+    /** War die Liste einmal beschädigt, kann jede schon gefüllte Tabelle die letzte Kopie sein, auch nach dem Abschalten. */
+    private fun isBackup(uri: String, old: SyncRecord?) =
+        damagedSince(0) && (file.hasContent(uri) || old != null && old.uri == uri && damagedSince(old.setUpAt))
 
     private suspend fun forget() {
         val uri = store.load()?.uri ?: return
-        store.save(null)
+        save(null)
         watcher?.cancel()
         latest = null
         unreadable = false
+        stuck = false
         release(uri)
         log("Drive: abgeschaltet")
         show()
@@ -215,7 +250,7 @@ class DriveSync(
                     // Die Warnung geht weg, damit man sieht, dass etwas passiert. Kommt wieder nichts an, kommt sie wieder.
                     // Nach zehn Minuten ohne Ankunft ist nichts mehr unterwegs.
                     val unsettled = !record.missing
-                    store.save(
+                    save(
                         record.copy(content = null, unsettled = unsettled, failed = false, missing = false, pendingSince = null, doubt = false),
                     )
                     show()
@@ -238,10 +273,13 @@ class DriveSync(
         val thoughts = latest ?: return@withLock
         if (damagedSince(record.setUpAt)) return@withLock show()
         val (sum, rows) = withContext(io) { tableRows(thoughts, zone()).let { checksum(it) to it } }
-        if (sum == record.content) return@withLock show()
+        if (sum == record.content) {
+            stuck = false
+            return@withLock show()
+        }
 
         // Endet die App mitten im Schreiben, ist die Datei womöglich halb. Dann gilt sie beim nächsten Start als veraltet.
-        store.save(record.copy(content = null, unsettled = true))
+        save(record.copy(content = null, unsettled = true))
         val written = try {
             withContext(io) {
                 val before = file.changedAt(record.uri)
@@ -256,6 +294,7 @@ class DriveSync(
                     unsettled = false,
                     ambiguous = record.unsettled || record.pendingSince != null || before == null,
                     doubt = false,
+                    onlineMillis = if (record.pendingSince == null) 0 else record.onlineMillis,
                 )
             }
         } catch (e: CancellationException) {
@@ -264,7 +303,8 @@ class DriveSync(
             onError(e)
             record.copy(content = null, failed = true, unsettled = true)
         }
-        store.save(written)
+        save(written)
+        stuck = false
         if (!written.failed) log("Drive: ${rows.size} Zeilen übergeben")
         show()
         checks.trySend(Unit)
@@ -272,20 +312,24 @@ class DriveSync(
 
     private suspend fun awaitArrival() {
         var waited = Duration.ZERO
-        var onlineFor = Duration.ZERO
-        while (check(onlineFor)) {
+        var online = Duration.ZERO
+        while (check(online)) {
             // Danach nur noch, solange jemand hinsieht. Das Nachsehen weckt jedes Mal die Drive-App.
             if (waited >= WATCH_ALONE) mutableState.subscriptionCount.first { it > 0 }
             val pause = if (waited < WATCH_ALONE) 2.seconds else 10.seconds
             delay(pause)
             waited += pause
-            onlineFor = if (online()) onlineFor + pause else Duration.ZERO
+            online = if (online()) pause else Duration.ZERO
         }
     }
 
-    /** Liefert true, solange die Ankunft offen ist. */
-    private suspend fun check(onlineFor: Duration): Boolean = mutex.withLock {
-        val record = store.load() ?: return false
+    /** Liefert true, solange die Ankunft offen ist. [online] ist die Zeit mit WLAN seit dem letzten Nachsehen. */
+    private suspend fun check(online: Duration): Boolean = mutex.withLock {
+        val stored = store.load() ?: return false
+        // Zählt über das Ende der App hinweg, sonst fiele bei lauter kurzen Besuchen nie auf, dass nichts ankommt.
+        val seen = minOf(stored.onlineMillis + online.inWholeMilliseconds, ONLINE_ENOUGH.inWholeMilliseconds)
+        val record = stored.copy(onlineMillis = seen)
+        val enough = online > Duration.ZERO && seen >= ONLINE_ENOUGH.inWholeMilliseconds
         val since = record.pendingSince ?: return false
         val changed = try {
             withContext(io) { file.changedAt(record.uri) }
@@ -303,20 +347,22 @@ class DriveSync(
                 } else {
                     // Die vorige Fassung, dann kommt die letzte noch. Oder schon die letzte, und die Uhr des Handys geht vor:
                     // Android lässt zwei Sekunden Abweichung stehen. So oder so gibt es die Datei noch.
-                    record.copy(before = changed, ambiguous = false, doubt = true, pendingSince = record.writtenAt, missing = false)
+                    record.copy(before = changed, ambiguous = false, doubt = true, pendingSince = record.writtenAt, missing = false, onlineMillis = 0)
                 }
             // Kommt nichts mehr, klärt es eine neue Fassung ohne Vorgänger. Bei ihr zählt jeder Sprung, egal was die Uhr sagt.
-            record.doubt && onlineFor >= SETTLED && now().toEpochMilli() - record.writtenAt >= SETTLED.inWholeMilliseconds ->
+            record.doubt && enough && now().toEpochMilli() - record.writtenAt >= SETTLED.inWholeMilliseconds ->
                 record.copy(content = null, unsettled = false, pendingSince = null, doubt = false)
                     .also { log("Drive: Ankunft unklar, schreibe neu") }
-            onlineFor >= ONLINE_ENOUGH && now().toEpochMilli() - since >= PATIENCE.inWholeMilliseconds -> record.copy(missing = true)
+            enough && now().toEpochMilli() - since >= PATIENCE.inWholeMilliseconds -> record.copy(missing = true)
             else -> record
         }
-        if (checked != record) store.save(checked)
+        if (checked != stored) save(checked)
         if (checked.content == null && record.content != null) writes.trySend(Unit)
         show()
         checked.pendingSince != null
     }
+
+    private suspend fun save(record: SyncRecord?) = withContext(io) { store.save(record) }
 
     private fun show() {
         mutableState.value = stateOf(store.load())
@@ -325,7 +371,7 @@ class DriveSync(
     private fun stateOf(record: SyncRecord?): DriveState = when {
         record == null -> DriveState.Off
         damagedSince(record.setUpAt) -> DriveState.Protected
-        record.failed || unreadable -> DriveState.Failed
+        record.failed || unreadable || stuck -> DriveState.Failed
         record.missing -> DriveState.Missing
         record.content == null || record.pendingSince != null || record.savedAt == null -> DriveState.Sending
         else -> DriveState.Saved(Instant.ofEpochMilli(record.savedAt))
@@ -335,11 +381,11 @@ class DriveSync(
         val DEBOUNCE = 2.seconds
         val WATCH_ALONE = 60.seconds
 
-        /** So lange darf eine Fassung unterwegs sein, und so lange muss dabei zuletzt am Stück Netz gewesen sein. */
+        /** So lange darf eine Fassung unterwegs sein, und so lange muss die App dabei insgesamt mit WLAN nachgesehen haben. */
         val PATIENCE = 10.minutes
         val ONLINE_ENOUGH = 30.seconds
 
-        /** So lange bekommt die letzte Fassung Zeit, selbst noch anzukommen. */
+        /** So lange bekommt die letzte Fassung mindestens Zeit, selbst noch anzukommen. */
         val SETTLED = 30.seconds
     }
 }

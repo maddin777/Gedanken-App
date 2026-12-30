@@ -73,12 +73,14 @@ Fehlersuche am Gerät: `adb logcat -s Gedanken` mitlaufen lassen (Abläufe ohne 
 
 ## Entscheidungen
 - 30.12.2026, v0.2, Prüfung von 4879782: BESTANDEN (frischer Klon, 201 Tests, zehn Gegenproben rot), stille Fehler 0 hoch, 3 mittel,
-  1 niedrig. Offen, der Nutzer entscheidet: (1) `onlineFor` beginnt je Prozess bei null, bei lauter kurzen Besuchen bleibt die
-  Warnung "kommt nicht an" aus. Umgekehrt zählt es ungesehen weiter und kann nach Rückkehr ins WLAN kurz falsch warnen. (2) Nach
-  beschädigter Liste dieselbe Datei neu gewählt: Der Schutz fällt weg, die Tabelle wird überschrieben. (3) Scheitert das Speichern
-  beim Abschalten, wirkt ein zweiter Versuch nicht, nach einem Neustart läuft der Abgleich weiter. (4) Kommt Fassung A erst nach dem
-  Schreiben von B an, gilt B als gespeichert, auch bei richtiger Uhr. (5) Uhr geht vor und nur mobile Daten: bleibt auf "Unterwegs".
-  (6) Drive-Aufrufe ohne Zeitgrenze. (7) Aufnahme verlassen, bevor das Mikrofon bereit ist und vor Ablauf von 5 s: kein Eintrag.
+  1 niedrig. Vier
+  Befunde auf Wunsch des Nutzers behoben: Die Zeit mit WLAN zählt über Neustarts der App (`onlineMillis`). Nach beschädigter Liste
+  wird keine gefüllte Datei mehr angenommen (`hasContent`). Scheitert das Speichern des Merkzettels, gilt der alte Stand weiter,
+  und es steht da. Wer weggeht, während das Mikrofon noch hängt (ab 1 s), findet einen Eintrag.
+  Bewusst offen: (1) Nach Rückkehr ins WLAN kann kurz eine falsche Warnung stehen. (2) Kommt Fassung A erst nach dem Schreiben von
+  B an, gilt B als gespeichert, auch bei richtiger Uhr. (3) Uhr geht vor und nur mobile Daten: bleibt auf "Unterwegs".
+  (4) Drive-Aufrufe ohne Zeitgrenze. (5) Nach einer Neuinstallation überschreibt die leere Liste eine alte Tabelle, wenn man sie
+  wählt, das steht in der README.
 - 30.12.2026, v0.2 Einheit 5, Umsetzung: Neue Berechtigung `ACCESS_NETWORK_STATE` (nur nachsehen, ob es WLAN gibt), weiter kein
   INTERNET. Gewarnt wird erst, wenn eine Fassung zehn Minuten unterwegs ist und es zuletzt 30 Sekunden am Stück WLAN gab. Wer nur
   mobile Daten nutzt, bekommt deshalb nie die Warnung "kommt nicht an", nur "Unterwegs zu Drive".

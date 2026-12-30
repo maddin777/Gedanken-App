@@ -7,6 +7,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.util.zip.ZipInputStream
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
@@ -58,7 +59,10 @@ class DriveSyncTest {
         var changedAtError: Exception? = null
         var onWrite: () -> Unit = {}
 
+        val filled = mutableSetOf<String>()
+
         override fun isDrive(uri: String) = uri.startsWith("drive")
+        override fun hasContent(uri: String) = uri in filled
         override fun keep(uri: String) { error?.let { throw it }; kept += uri }
         override fun release(uri: String) { kept -= uri }
         override fun changedAt(uri: String): Long? { changedAtError?.let { throw it }; return changed }
@@ -349,14 +353,14 @@ class DriveSyncTest {
         val sync = sync(drive)
         sync.choose("downloads:1")
         pass(10.seconds)
-        assertEquals(DriveState.Off to true, sync.state.value to sync.choiceFailed.value)
+        assertEquals(DriveState.Off to DriveProblem.NOT_DRIVE, sync.state.value to sync.problem.value)
         sync.choose("drive:1")
         pass(10.seconds)
-        assertEquals(false, sync.choiceFailed.value)
+        assertEquals(null, sync.problem.value)
         sync.choose("downloads:1")
         pass(10.seconds)
         assertEquals("drive:1", store.record?.uri)
-        assertTrue(sync.state.value is DriveState.Saved && sync.choiceFailed.value)
+        assertTrue(sync.state.value is DriveState.Saved && sync.problem.value == DriveProblem.NOT_DRIVE)
         assertEquals(setOf("drive:1"), drive.kept)
     }
 
@@ -464,6 +468,122 @@ class DriveSyncTest {
         drive.upload() // Nur A, danach ist die Datei weg.
         pass(13.minutes)
         assertEquals(DriveState.Missing, sync.state.value)
+    }
+
+    @Test
+    fun `gelöschte Datei fällt auch auf, wenn die App immer nur kurz offen ist und dazwischen beendet wird`() = runTest {
+        val drive = FakeDrive(this)
+        var process = backgroundScope + Job()
+        sync(drive, process).choose("drive:1")
+        pass(10.seconds)
+        process.cancel()
+        drive.uploadAfter = null
+        add("kommt nicht an")
+        val states = (1..6).map {
+            pass(24.hours)
+            process = backgroundScope + Job()
+            val sync = sync(drive, process)
+            process.launch { sync.state.collect {} }
+            pass(10.seconds)
+            process.cancel()
+            sync.state.value
+        }
+        assertEquals("nicht schon beim ersten Mal", DriveState.Sending, states.first())
+        assertEquals(DriveState.Missing, states.last())
+    }
+
+    @Test
+    fun `kurze Besuche ohne WLAN zählen nicht für die Warnung`() = runTest {
+        val drive = FakeDrive(this)
+        sync(drive).choose("drive:1")
+        pass(10.seconds)
+        drive.uploadAfter = null
+        online = false
+        add("unterwegs")
+        repeat(6) {
+            pass(24.hours)
+            val process = backgroundScope + Job()
+            val sync = sync(drive, process)
+            pass(20.seconds)
+            assertEquals(DriveState.Sending, sync.state.value)
+            process.cancel()
+        }
+    }
+
+    @Test
+    fun `nach beschädigter Liste wird keine gefüllte Tabelle überschrieben, auch nicht nach Abschalten`() = runTest {
+        val drive = FakeDrive(this)
+        val sync = sync(drive)
+        drive.filled += "drive:voll"
+        sync.choose("drive:voll")
+        pass(10.seconds)
+        assertTrue("ohne Schaden ist das erlaubt", sync.state.value is DriveState.Saved)
+        damagedAt = time().toEpochMilli()
+        dao.all.value = listOf(Thought(1, "Die alte Liste war beschädigt.", start))
+        pass(10.seconds)
+        val count = drive.written.size
+
+        drive.filled -= "drive:voll" // Auch wenn Drive die Größe nicht nennt, ist es noch dieselbe Datei.
+        sync.choose("drive:voll")
+        pass(10.seconds)
+        assertEquals(DriveState.Protected to DriveProblem.HAS_CONTENT, sync.state.value to sync.problem.value)
+        drive.filled += "drive:voll"
+        sync.turnOff()
+        pass(1.seconds)
+        sync.choose("drive:voll")
+        pass(10.seconds)
+        assertEquals(DriveState.Off to DriveProblem.HAS_CONTENT, sync.state.value to sync.problem.value)
+        assertEquals(count, drive.written.size)
+        assertTrue(drive.kept.isEmpty())
+
+        sync.choose("drive:neu")
+        pass(10.seconds)
+        assertEquals(count + 1, drive.written.size)
+        assertEquals(null, sync.problem.value)
+    }
+
+    @Test
+    fun `scheitert Abschalten oder neuer Ort am vollen Speicher, steht es da, alles bleibt, und nochmal geht`() = runTest {
+        val drive = FakeDrive(this)
+        val sync = sync(drive)
+        sync.choose("drive:1")
+        pass(10.seconds)
+        store.error = IOException("voll")
+        listOf({ sync.turnOff() }, { sync.choose("drive:2") }).forEach { action ->
+            action()
+            pass(1.seconds)
+            assertEquals(DriveProblem.NOT_SAVED, sync.problem.value)
+            assertTrue(sync.state.value is DriveState.Saved)
+            assertEquals("drive:1", store.record?.uri)
+            assertEquals(setOf("drive:1"), drive.kept)
+        }
+        store.error = null
+        sync.turnOff()
+        pass(1.seconds)
+        assertEquals(DriveState.Off to null, sync.state.value to sync.problem.value)
+        assertTrue(drive.kept.isEmpty())
+    }
+
+    @Test
+    fun `eine nicht übergebene Fassung bleibt als Fehler stehen, auch wenn eine ältere noch unterwegs ist`() = runTest {
+        val drive = FakeDrive(this)
+        val sync = sync(drive)
+        sync.choose("drive:1")
+        pass(10.seconds)
+        drive.uploadAfter = null
+        add("A")
+        pass(4.seconds)
+        store.error = IOException("voll")
+        add("B")
+        pass(3.seconds)
+        store.error = null
+        pass(10.seconds)
+        assertEquals(DriveState.Failed, sync.state.value)
+        drive.uploadAfter = 3.seconds
+        sync.refresh()
+        pass(60.seconds)
+        assertTrue(sync.state.value is DriveState.Saved)
+        assertTable(drive.written.last())
     }
 
     @Test

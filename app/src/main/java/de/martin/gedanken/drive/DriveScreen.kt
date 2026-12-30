@@ -28,7 +28,7 @@ import java.util.Locale
 class DriveActions(val onChoose: () -> Unit, val onRetry: () -> Unit, val onTurnOff: () -> Unit, val onClose: () -> Unit)
 
 @Composable
-fun DriveScreen(state: DriveState, choiceFailed: Boolean, actions: DriveActions) {
+fun DriveScreen(state: DriveState, problem: DriveProblem?, actions: DriveActions) {
     Column(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()),
@@ -45,9 +45,15 @@ fun DriveScreen(state: DriveState, choiceFailed: Boolean, actions: DriveActions)
                 color = if (state.needsUser) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
-            if (choiceFailed) {
+            if (problem != null) {
                 Text(
-                    stringResource(R.string.drive_choice_failed),
+                    stringResource(
+                        when (problem) {
+                            DriveProblem.NOT_DRIVE -> R.string.drive_choice_failed
+                            DriveProblem.HAS_CONTENT -> R.string.drive_has_content
+                            DriveProblem.NOT_SAVED -> R.string.drive_not_saved
+                        },
+                    ),
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.error,
                 )

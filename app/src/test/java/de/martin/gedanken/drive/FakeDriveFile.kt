@@ -12,6 +12,7 @@ class FakeDriveFile : DriveFile {
     override fun keep(uri: String) = Unit
     override fun release(uri: String) = Unit
     override fun changedAt(uri: String): Long = changed
+    override fun hasContent(uri: String) = false
     override fun write(uri: String, bytes: ByteArray) {
         error?.let { throw it }
         written += bytes

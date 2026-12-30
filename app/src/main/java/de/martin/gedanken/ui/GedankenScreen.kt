@@ -31,7 +31,7 @@ fun GedankenScreen(flow: CaptureFlow, list: ListModel, drive: DriveSync, onRecor
     val review by list.review.collectAsStateWithLifecycle()
     val page by list.page.collectAsStateWithLifecycle()
     val driveState by drive.state.collectAsStateWithLifecycle()
-    val choiceFailed by drive.choiceFailed.collectAsStateWithLifecycle()
+    val driveProblem by drive.problem.collectAsStateWithLifecycle()
     val toList = { list.show(Page.LIST) }
     val open by list.open.collectAsStateWithLifecycle()
 
@@ -74,7 +74,7 @@ fun GedankenScreen(flow: CaptureFlow, list: ListModel, drive: DriveSync, onRecor
             BackHandler(onBack = toList)
             DriveScreen(
                 driveState,
-                choiceFailed,
+                driveProblem,
                 DriveActions(onChoose = onChoosePlace, onRetry = drive::retry, onTurnOff = drive::turnOff, onClose = toList),
             )
         }

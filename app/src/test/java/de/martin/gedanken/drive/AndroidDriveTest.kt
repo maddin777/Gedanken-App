@@ -3,6 +3,7 @@ package de.martin.gedanken.drive
 import android.content.ContentProvider
 import android.content.ContentValues
 import android.content.Context
+import android.content.SharedPreferences
 import android.content.pm.ProviderInfo
 import android.database.MatrixCursor
 import android.net.Uri
@@ -30,10 +31,11 @@ class AndroidDriveTest {
     class Provider : ContentProvider() {
         lateinit var file: File
         var changed: Long? = null
+        var size: Long? = null
         var row = true
         override fun onCreate() = true
         override fun query(uri: Uri, projection: Array<String>?, s: String?, a: Array<String>?, o: String?) =
-            MatrixCursor(arrayOf(Document.COLUMN_LAST_MODIFIED)).apply { if (row) addRow(arrayOf(changed)) }
+            MatrixCursor(projection!!).apply { if (row) addRow(projection.map { if (it == Document.COLUMN_SIZE) size else changed }) }
         override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
             if (!row) throw java.io.FileNotFoundException("weg")
             return ParcelFileDescriptor.open(file, ParcelFileDescriptor.parseMode(mode))
@@ -70,6 +72,39 @@ class AndroidDriveTest {
     }
 
     @Test
+    fun `frisch angelegt ist leer, sonst steht etwas darin`() {
+        listOf(null to false, 0L to false, 8108L to true).forEach { (size, filled) ->
+            provider.size = size
+            assertEquals(filled, drive.hasContent(uri))
+        }
+    }
+
+    /** SharedPreferences ändert den Stand im Speicher auch dann, wenn die Platte voll ist. */
+    private class FullDisk(private val real: SharedPreferences) : SharedPreferences by real {
+        var full = true
+        override fun edit(): SharedPreferences.Editor = Editor(real.edit())
+        inner class Editor(private val real: SharedPreferences.Editor) : SharedPreferences.Editor by real {
+            override fun clear() = apply { real.clear() }
+            override fun commit() = real.commit() && !full
+        }
+    }
+
+    @Test
+    fun `lässt sich der Merkzettel nicht speichern, gilt weiter der alte, und nochmal versuchen wirkt`() {
+        val old = SyncRecord(uri, 1, "summe")
+        val preferences = FullDisk(context.getSharedPreferences("drive", Context.MODE_PRIVATE))
+        PreferencesSyncStore(context).save(old)
+        val store = PreferencesSyncStore(preferences)
+        listOf(null, SyncRecord("neu", 2)).forEach {
+            assertThrows(java.io.IOException::class.java) { store.save(it) }
+            assertEquals(old, store.load())
+        }
+        preferences.full = false
+        store.save(null)
+        assertEquals(null, store.load())
+    }
+
+    @Test
     fun `nur Google Drive gilt als Drive`() {
         assertEquals(true, drive.isDrive(uri))
         listOf("content://com.android.providers.downloads.documents/document/1", "content://com.android.externalstorage.documents/x", "")
@@ -78,7 +113,7 @@ class AndroidDriveTest {
 
     @Test
     fun `der Merkzettel übersteht einen Neustart, auch mit leeren Feldern, und lässt sich löschen`() {
-        val full = SyncRecord(uri, 1, "summe", failed = true, savedAt = 2, pendingSince = 3, before = 4, writtenAt = 5, unsettled = false, ambiguous = true, doubt = true, missing = true)
+        val full = SyncRecord(uri, 1, "summe", failed = true, savedAt = 2, pendingSince = 3, before = 4, writtenAt = 5, unsettled = false, ambiguous = true, doubt = true, missing = true, onlineMillis = 6)
         listOf(full, SyncRecord(uri, 1), null).forEach {
             PreferencesSyncStore(context).save(it)
             assertEquals(it, PreferencesSyncStore(context).load())
