@@ -58,6 +58,8 @@ class SpeechOnDeviceProbe {
         override suspend fun markStarted(id: Long, startedAt: Instant) = 0
         override suspend fun stopOthers(id: Long) = 0
         override suspend fun stop(id: Long) = 0
+        override suspend fun reopen(id: Long) = 0
+        override fun observeDone() = emptyFlow<List<Thought>>()
         override fun observeOpen() = emptyFlow<List<Thought>>()
     }
 

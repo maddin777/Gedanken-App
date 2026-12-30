@@ -14,6 +14,7 @@ Erkennung im Arbeitsspeicher und nie in einer Datei.
 | Gedanken tippen | "Tippen" antippen. |
 | Abhaken | Kästchen vor dem Eintrag antippen. "Rückgängig" steht danach 5 Sekunden da und gilt für den zuletzt abgehakten Eintrag. |
 | In Arbeit nehmen | Dreieck rechts am Eintrag antippen. Er steht dann ganz oben. Es ist immer nur einer, ein anderer löst ihn ab. Die zwei Striche beenden es. |
+| Rückblick | Oben rechts "Geschafft" antippen. Du siehst, was du heute und diese Woche (ab Montag) abgehakt hast. Ein Häkchen wegnehmen holt den Eintrag zurück in die Liste. |
 | Text korrigieren | Eintrag antippen. |
 
 - **Gesperrtes Handy:** Die Kachel nimmt auch dann auf. Die Liste bleibt dabei verborgen.

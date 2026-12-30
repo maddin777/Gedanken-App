@@ -35,6 +35,8 @@ class FakeThoughtDao(vararg start: Thought) : ThoughtDao {
 
     override suspend fun markDone(id: Long, doneAt: Instant) = change(id) { it.copy(doneAt = doneAt) }
     override suspend fun restore(id: Long) = change(id) { it.copy(doneAt = null) }
+    override suspend fun reopen(id: Long) = change(id) { it.copy(doneAt = null, startedAt = null) }
+    override fun observeDone(): Flow<List<Thought>> = all.map { list -> list.filter { it.doneAt != null } }
     override suspend fun markStarted(id: Long, startedAt: Instant) =
         change(id, { it.doneAt == null }) { it.copy(startedAt = startedAt) }
     override suspend fun stopOthers(id: Long): Int {

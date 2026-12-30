@@ -31,6 +31,10 @@ interface ThoughtDao {
     @Query("UPDATE thought SET doneAt = NULL WHERE id = :id")
     suspend fun restore(id: Long): Int
 
+    /** Aus dem Rückblick wieder in die Liste. Anders als bei [restore] ist der Eintrag danach nicht in Arbeit. */
+    @Query("UPDATE thought SET doneAt = NULL, startedAt = NULL WHERE id = :id")
+    suspend fun reopen(id: Long): Int
+
     /** Danach ist genau dieser Eintrag in Arbeit. Gibt es ihn nicht oder ist er abgehakt, bleibt alles, wie es war. */
     @Transaction
     suspend fun start(id: Long, startedAt: Instant): Int {
@@ -51,4 +55,7 @@ interface ThoughtDao {
 
     @Query("SELECT * FROM thought WHERE doneAt IS NULL ORDER BY createdAt DESC, id DESC")
     fun observeOpen(): Flow<List<Thought>>
+
+    @Query("SELECT * FROM thought WHERE doneAt IS NOT NULL")
+    fun observeDone(): Flow<List<Thought>>
 }

@@ -14,11 +14,13 @@ import de.martin.gedanken.capture.Problem
 import de.martin.gedanken.data.Thought
 import de.martin.gedanken.data.OpenList
 import de.martin.gedanken.data.openList
+import de.martin.gedanken.data.review
 import de.martin.gedanken.list.EditScreen
 import de.martin.gedanken.list.Editing
 import de.martin.gedanken.list.ListActions
 import de.martin.gedanken.list.ListScreen
 import de.martin.gedanken.list.Notice
+import de.martin.gedanken.list.ReviewScreen
 import java.io.File
 import java.time.Instant
 import java.time.ZoneId
@@ -56,11 +58,16 @@ class ScreenshotTest {
     private val zone = ZoneId.of("Europe/Berlin")
     private val open = openList(thoughts, now, zone)
     private val working = openList(thoughts.map { if (it.id == 3L) it.copy(startedAt = now) else it }, now, zone)
+    private val done = review(
+        listOf(1L, 2L, 3L, 20L, 100L).mapIndexed { i, hours -> thoughts[i].copy(doneAt = now.minusSeconds(hours * 3600)) },
+        now,
+        zone,
+    )
     private val noActions = CaptureActions({}, {}, {}, {}, {}, {})
 
     @Composable
     private fun List(open: OpenList, notice: Notice? = null) =
-        ListScreen(open, notice, ListActions({}, {}, {}, {}, {}, {}, {}))
+        ListScreen(open, doneToday = 3, notice, ListActions({}, {}, {}, {}, {}, {}, {}, {}))
 
     @Test
     fun listeHell() = shot("liste-hell") { List(open) }
@@ -78,6 +85,22 @@ class ScreenshotTest {
     @Test
     @Config(qualifiers = "+night")
     fun inArbeitDunkel() = shot("in-arbeit-dunkel") { List(working) }
+
+    @Test
+    fun rueckblickHell() = shot("rueckblick-hell") { ReviewScreen(done, null, {}, {}, {}) }
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun rueckblickDunkel() = shot("rueckblick-dunkel") { ReviewScreen(done, Notice.Reopened(thoughts[0]), {}, {}, {}) }
+
+    @Test
+    fun rueckblickLeer() = shot("rueckblick-leer") { ReviewScreen(review(emptyList(), now, zone), null, {}, {}, {}) }
+
+    @Test
+    fun rueckblickGrosseSchrift() {
+        RuntimeEnvironment.setFontScale(2f)
+        shot("rueckblick-grosse-schrift") { ReviewScreen(done, null, {}, {}, {}) }
+    }
 
     @Test
     fun rueckgaengig() = shot("liste-rueckgaengig") { List(open, Notice.Done(thoughts[0])) }

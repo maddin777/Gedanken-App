@@ -2,9 +2,11 @@ package de.martin.gedanken.list
 
 import androidx.lifecycle.ViewModel
 import de.martin.gedanken.data.OpenList
+import de.martin.gedanken.data.Review
 import de.martin.gedanken.data.Thought
 import de.martin.gedanken.data.ThoughtDao
 import de.martin.gedanken.data.openList
+import de.martin.gedanken.data.review
 import java.time.Instant
 import java.time.ZoneId
 import kotlin.time.Duration.Companion.minutes
@@ -27,10 +29,11 @@ data class Editing(val thought: Thought, val draft: String = thought.text)
 
 sealed interface Notice {
     data class Done(val thought: Thought) : Notice
+    data class Reopened(val thought: Thought) : Notice
     data object Failed : Notice
 }
 
-/** Liste der offenen Gedanken. [scope] muss die Oberfläche überleben, damit angefangenes Schreiben zu Ende läuft. */
+/** Liste der offenen Gedanken und Rückblick auf die erledigten. [scope] muss die Oberfläche überleben, damit angefangenes Schreiben zu Ende läuft. */
 class ListModel(
     private val dao: ThoughtDao,
     private val scope: CoroutineScope,
@@ -53,6 +56,13 @@ class ListModel(
         combine(dao.observeOpen(), everyMinute) { thoughts, _ -> openList(thoughts, now(), zone()) }
             .stateIn(scope, SharingStarted.WhileSubscribed(), null)
 
+    val review: StateFlow<Review?> =
+        combine(dao.observeDone(), everyMinute) { done, _ -> review(done, now(), zone()) }
+            .stateIn(scope, SharingStarted.WhileSubscribed(), null)
+
+    private val mutableReviewing = MutableStateFlow(false)
+    val reviewing: StateFlow<Boolean> = mutableReviewing.asStateFlow()
+
     private val mutableEditing = MutableStateFlow<Editing?>(null)
     val editing: StateFlow<Editing?> = mutableEditing.asStateFlow()
 
@@ -67,9 +77,31 @@ class ListModel(
     }
 
     fun undo() {
-        val done = mutableNotice.value as? Notice.Done ?: return
-        show(null)
-        write({ dao.restore(done.thought.id) }) { log("Zurückgeholt: Eintrag ${done.thought.id}") }
+        when (val last = mutableNotice.value) {
+            is Notice.Done -> {
+                show(null)
+                write({ dao.restore(last.thought.id) }) { log("Zurückgeholt: Eintrag ${last.thought.id}") }
+            }
+            is Notice.Reopened -> {
+                show(null)
+                write({ dao.markDone(last.thought.id, last.thought.doneAt!!) }) { log("Wieder erledigt: Eintrag ${last.thought.id}") }
+            }
+            Notice.Failed, null -> Unit
+        }
+    }
+
+    /** Versehentlich Abgehaktes aus dem Rückblick zurück in die Liste. */
+    fun reopen(thought: Thought) = write({ dao.reopen(thought.id) }) {
+        log("Wieder offen: Eintrag ${thought.id}")
+        show(Notice.Reopened(thought))
+    }
+
+    fun openReview() {
+        mutableReviewing.value = true
+    }
+
+    fun closeReview() {
+        mutableReviewing.value = false
     }
 
     /** Beginnt einen Eintrag und beendet damit den bisherigen. */

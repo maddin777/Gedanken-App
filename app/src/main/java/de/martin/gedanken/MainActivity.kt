@@ -53,6 +53,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         flow.close()
+        list.closeReview()
     }
 
     override fun onStop() {

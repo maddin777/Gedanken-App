@@ -27,6 +27,15 @@
     <string name="list_check">%1$s abhaken</string>
     <string name="list_edit">Text ändern</string>
     <string name="list_cancel">Abbrechen</string>
+    <string name="review_title">Geschafft</string>
+    <string name="review_open_today">Heute geschafft: %1$d</string>
+    <string name="review_today">Heute: %1$d</string>
+    <string name="review_week">Diese Woche: %1$d</string>
+    <string name="review_empty">Diese Woche ist noch nichts abgehakt.</string>
+    <string name="review_reopen">%1$s wieder öffnen</string>
+    <string name="review_reopened">Wieder offen</string>
+    <string name="review_close">Zur Liste</string>
+
     <string name="list_done">Erledigt</string>
     <string name="list_undo">Rückgängig</string>
     <string name="list_damaged">Die alte Liste war beschädigt. Sie liegt gesichert auf dem Handy.</string>

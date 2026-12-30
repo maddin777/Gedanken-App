@@ -15,6 +15,7 @@ import de.martin.gedanken.list.ListActions
 import de.martin.gedanken.list.ListModel
 import de.martin.gedanken.list.ListScreen
 import de.martin.gedanken.list.Notice
+import de.martin.gedanken.list.ReviewScreen
 
 /** Die ganze App: Die Liste ist der Ruhezustand, Aufnehmen, Tippen und Bearbeiten liegen darüber. */
 @Composable
@@ -22,6 +23,8 @@ fun GedankenScreen(flow: CaptureFlow, list: ListModel, onRecord: () -> Unit) {
     val capture by flow.state.collectAsStateWithLifecycle()
     val editing by list.editing.collectAsStateWithLifecycle()
     val notice by list.notice.collectAsStateWithLifecycle()
+    val review by list.review.collectAsStateWithLifecycle()
+    val reviewing by list.reviewing.collectAsStateWithLifecycle()
     val open by list.open.collectAsStateWithLifecycle()
 
     SavedHaptic(capture)
@@ -55,9 +58,14 @@ fun GedankenScreen(flow: CaptureFlow, list: ListModel, onRecord: () -> Unit) {
                 onCancel = list::cancelEdit,
             )
         }
+        reviewing -> {
+            BackHandler(onBack = list::closeReview)
+            ReviewScreen(review, notice, onReopen = list::reopen, onUndo = list::undo, onClose = list::closeReview)
+        }
         else -> savedState.SaveableStateProvider("Liste") {
             ListScreen(
                 open,
+                doneToday = review?.today ?: 0,
                 notice,
                 ListActions(
                     onCheck = list::check,
@@ -65,6 +73,7 @@ fun GedankenScreen(flow: CaptureFlow, list: ListModel, onRecord: () -> Unit) {
                     onEdit = list::edit,
                     onStart = list::start,
                     onStop = list::stop,
+                    onReview = list::openReview,
                     onRecord = onRecord,
                     onType = flow::type,
                 ),

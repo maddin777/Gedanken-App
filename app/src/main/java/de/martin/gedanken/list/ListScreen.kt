@@ -58,13 +58,20 @@ class ListActions(
     val onEdit: (Thought) -> Unit,
     val onStart: (Thought) -> Unit,
     val onStop: (Thought) -> Unit,
+    val onReview: () -> Unit,
     val onRecord: () -> Unit,
     val onType: () -> Unit,
 )
 
 @Composable
-fun ListScreen(open: OpenList?, notice: Notice?, actions: ListActions) {
+fun ListScreen(open: OpenList?, doneToday: Int, notice: Notice?, actions: ListActions) {
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+        TextButton(onClick = actions.onReview, modifier = Modifier.align(Alignment.End).padding(horizontal = 12.dp)) {
+            Text(
+                if (doneToday > 0) stringResource(R.string.review_open_today, doneToday) else stringResource(R.string.review_title),
+                style = MaterialTheme.typography.titleMedium,
+            )
+        }
         Box(Modifier.fillMaxWidth().weight(1f)) {
             when {
                 open == null -> Unit // Noch nicht geladen: nichts behaupten, was gleich nicht mehr stimmt.
@@ -110,7 +117,7 @@ private fun Thoughts(open: OpenList, actions: ListActions) {
         lastCurrent = current
     }
 
-    LazyColumn(state = listState, contentPadding = PaddingValues(top = 16.dp, bottom = 88.dp)) {
+    LazyColumn(state = listState, contentPadding = PaddingValues(bottom = 88.dp)) {
         open.current?.let { thought ->
             item(key = "current") { Heading(stringResource(R.string.list_current), Modifier.animateItem()) }
             item(key = thought.id) { ThoughtRow(thought, current = true, actions, Modifier.animateItem()) }
@@ -132,7 +139,7 @@ private fun LazyListState.shows(key: Long): Boolean = layoutInfo.visibleItemsInf
 }
 
 @Composable
-private fun Heading(text: String, modifier: Modifier) {
+internal fun Heading(text: String, modifier: Modifier) {
     Text(
         text,
         style = MaterialTheme.typography.titleMedium,
@@ -176,11 +183,11 @@ private fun ThoughtRow(thought: Thought, current: Boolean, actions: ListActions,
 }
 
 @Composable
-private fun NoticeBar(notice: Notice, onUndo: () -> Unit, modifier: Modifier) {
+internal fun NoticeBar(notice: Notice, onUndo: () -> Unit, modifier: Modifier) {
     Snackbar(
         modifier = modifier.padding(12.dp).semantics { liveRegion = LiveRegionMode.Polite },
         action = {
-            if (notice is Notice.Done) {
+            if (notice != Notice.Failed) {
                 TextButton(onClick = onUndo) {
                     Text(
                         stringResource(R.string.list_undo),
@@ -191,7 +198,12 @@ private fun NoticeBar(notice: Notice, onUndo: () -> Unit, modifier: Modifier) {
             }
         },
     ) {
-        Text(stringResource(if (notice is Notice.Done) R.string.list_done else R.string.list_failed))
+        val text = when (notice) {
+            is Notice.Done -> R.string.list_done
+            is Notice.Reopened -> R.string.review_reopened
+            Notice.Failed -> R.string.list_failed
+        }
+        Text(stringResource(text))
     }
 }
 
@@ -212,7 +224,7 @@ fun EditScreen(editing: Editing, failed: Boolean, onChange: (String) -> Unit, on
 }
 
 @Composable
-private fun dayTitle(group: DayGroup): String = when (group.kind) {
+internal fun dayTitle(group: DayGroup): String = when (group.kind) {
     DayKind.TODAY -> stringResource(R.string.list_today)
     DayKind.YESTERDAY -> stringResource(R.string.list_yesterday)
     DayKind.OTHER -> formatDay(group.date)

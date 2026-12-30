@@ -189,6 +189,20 @@ class ThoughtDaoTest {
     }
 
     @Test
+    fun `Erledigtes ist zu sehen, wieder geöffnet steht es offen und nicht in Arbeit in der Liste`() = runTest {
+        val a = dao.insert(Thought(text = "A", createdAt = nine))
+        dao.insert(Thought(text = "offen", createdAt = ten))
+        dao.start(a, ten)
+        dao.markDone(a, eleven)
+        assertEquals(listOf("A" to eleven), dao.observeDone().first().map { it.text to it.doneAt })
+
+        assertEquals(1, dao.reopen(a))
+        assertEquals(emptyList<Thought>(), dao.observeDone().first())
+        assertEquals(listOf("offen", "A"), openTexts())
+        assertEquals(emptyList<String>(), started())
+    }
+
+    @Test
     fun `unbekannter Eintrag meldet null Treffer`() = runTest {
         assertEquals(0, dao.replaceText(99, "x", "y"))
         assertEquals(0, dao.markDone(99, nine))

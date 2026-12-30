@@ -120,6 +120,29 @@ class ListScreenTest {
     }
 
     @Test
+    fun `Rückblick zeigt Geschafftes, wieder öffnen bringt es in die Liste, Zurück führt zur Liste`() {
+        show(thought(1, "Milch", 1), thought(2, "Brot", 2))
+        compose.onNodeWithText("Geschafft").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Milch abhaken").performClick()
+        compose.onNodeWithText("Heute geschafft: 1").performClick()
+        compose.onNodeWithText("Heute: 1").assertIsDisplayed()
+        compose.onNodeWithText("Diese Woche: 1").assertIsDisplayed()
+        compose.onNodeWithText("Milch").assertIsDisplayed()
+        compose.onNodeWithText("Brot").assertDoesNotExist()
+
+        compose.onNodeWithContentDescription("Milch wieder öffnen").performClick()
+        compose.onNodeWithText("Wieder offen").assertIsDisplayed()
+        compose.onNodeWithText("Diese Woche ist noch nichts abgehakt.").assertIsDisplayed()
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.onNodeWithText("Milch").assertIsDisplayed()
+        compose.onNodeWithText("Brot").assertIsDisplayed()
+
+        compose.onNodeWithText("Geschafft").performClick()
+        compose.onNodeWithText("Zur Liste").performClick()
+        compose.onNodeWithText("Neuer Gedanke").assertIsDisplayed()
+    }
+
+    @Test
     fun `Abhaken lässt den Eintrag verschwinden, Rückgängig holt ihn zurück`() {
         show(thought(1, "Milch", 1), thought(2, "Brot", 2))
         compose.onNodeWithContentDescription("Milch abhaken").performClick()

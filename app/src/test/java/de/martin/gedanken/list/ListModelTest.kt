@@ -28,6 +28,7 @@ class ListModelTest {
     private fun TestScope.model(): ListModel {
         val model = ListModel(dao, backgroundScope, { time }, { ZoneId.of("Europe/Berlin") }, { errors += it })
         backgroundScope.launch { model.open.collect {} }
+        backgroundScope.launch { model.review.collect {} }
         runCurrent()
         return model
     }
@@ -131,6 +132,39 @@ class ListModelTest {
         time = time.plusSeconds(180)
         advanceTimeBy(1.minutes + 1.milliseconds)
         assertEquals(DayKind.YESTERDAY, model.open.value!!.groups.single().kind)
+    }
+
+    @Test
+    fun `Abgehaktes steht im Rückblick, wieder öffnen und Rückgängig behalten den Zeitpunkt`() = runTest {
+        val model = model()
+        model.check(milk)
+        runCurrent()
+        val done = model.review.value!!.groups.single().thoughts.single()
+        assertEquals(milk.copy(doneAt = time), done)
+        val doneAt = time
+        time = time.plusSeconds(60)
+
+        model.reopen(done)
+        runCurrent()
+        assertEquals(0, model.review.value!!.week)
+        assertEquals(listOf("Brot", "Milch"), model.texts())
+        assertEquals(Notice.Reopened(done), model.notice.value)
+
+        model.undo()
+        runCurrent()
+        assertEquals(listOf("Brot"), model.texts())
+        assertEquals("nicht der Zeitpunkt des Rückgängig", doneAt, dao.all.value.first().doneAt)
+    }
+
+    @Test
+    fun `nach Mitternacht zählt der offene Rückblick wieder ab null`() = runTest {
+        val model = model()
+        model.check(milk)
+        runCurrent()
+        assertEquals(1, model.review.value!!.today)
+        time = time.plusSeconds(180)
+        advanceTimeBy(1.minutes + 1.milliseconds)
+        assertEquals(0 to 1, model.review.value!!.run { today to week })
     }
 
     @Test

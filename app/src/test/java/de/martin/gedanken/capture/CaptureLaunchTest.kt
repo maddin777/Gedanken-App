@@ -144,6 +144,15 @@ class CaptureLaunchTest {
     }
 
     @Test
+    fun `das App-Symbol führt auch aus dem Rückblick zurück zur Liste`() {
+        val main = openByIcon()
+        compose.onNodeWithText("Geschafft").performClick()
+        compose.onNodeWithText("geheimer Eintrag").assertDoesNotExist()
+        main.pause().stop().restart().newIntent(Intent(Intent.ACTION_MAIN)).start().resume()
+        compose.onNodeWithText("geheimer Eintrag").assertIsDisplayed()
+    }
+
+    @Test
     fun `das App-Symbol fragt nicht ungebeten nach dem Mikrofon`() {
         shadowOf(app).denyPermissions(Manifest.permission.RECORD_AUDIO)
         val main = openByIcon()
