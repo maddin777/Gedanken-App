@@ -4,8 +4,8 @@
 > Nach jeder fertigen Einheit aktualisieren. Eine frische Sitzung muss allein hieraus weitermachen koennen.
 
 ## Aktuell
-Kein aktiver Vertrag. Version 0.1 ist fertig, geprüft und auf dem Pixel installiert. Nächste Schritte entscheidet der Nutzer,
-die offenen Kleinigkeiten stehen unter Entscheidungen (30.12.2026).
+Vertrag v0.2 ist seit 30.12.2026 `aktiv` (freigegeben vom Nutzer: Symbol öffnet die Liste, nur die Kachel nimmt sofort auf). Version 0.1 ist fertig, geprüft, auf dem
+Pixel installiert und in einem privaten GitHub-Repo. Offene Kleinigkeiten aus v0.1 stehen unter Entscheidungen (30.12.2026).
 Nach gewollten Änderungen am Aussehen Soll-Bilder neu aufnehmen (`gradlew testDebugUnitTest -PneueBilder`) und ansehen.
 In der Datenbank auf dem Handy stehen schon echte Einträge des Nutzers: nur mit `adb install -r` aktualisieren, nie
 deinstallieren oder App-Daten löschen.
@@ -15,6 +15,12 @@ Fehlersuche am Gerät: `adb logcat -s Gedanken` mitlaufen lassen (Abläufe ohne 
 <!-- Einheiten in Reihenfolge, jede klein und pruefbar: "- [ ] 1. Was | Beleg: welcher Test/Check".
      Wird mit dem Vertrag entworfen und vom Nutzer freigegeben. Abhaken mit [x] (+ Commit).
      Schritte aendern/ergaenzen/streichen: unter "Entscheidungen" begruenden und dem Nutzer berichten. -->
+- [ ] 1. App-Symbol öffnet die Liste statt der Aufnahme, Kachel unverändert. Dazu die offene Lücke: startet das Mikrofon gar nicht und geht der Bildschirm aus, bleibt ein Eintrag stehen | Beleg: CaptureLaunchTest, CaptureFlowTest
+- [ ] 2. "In Arbeit": neue Spalte mit Umstellung der Datenbank auf Version 2, ein Eintrag markierbar, steht oben | Beleg: MigrationTest (alle Einträge der Version 1 bleiben), ThoughtDaoTest, ListModelTest, ListScreenTest, ScreenshotTest
+- [ ] 3. ⏸ Rückblick "Geschafft" (Heute, Diese Woche), wieder öffnen möglich; danach Datenbank auf dem Handy sichern und App aktualisieren | Beleg: ReviewTest (Wochenanfang, Mitternacht, Zeitumstellung), ScreenshotTest, Einträge vor und nach dem Update gezählt
+- [ ] 4. ⏸ Drive-Probe mit Testdaten am Pixel: Datei anlegen, nach App-Neustart überschreiben, kürzerer Inhalt, offline schreiben, in Google Tabellen öffnen | Beleg: docs/driveprobe.md vollständig mit Urteil; wird bei beiden Urteilen abgehakt
+- [ ] 5. Abgleich nach Drive: Excel-Datei erzeugen, nach Änderungen schreiben, Fehler zeigen und nachholen, Einrichten und Abschalten | Beleg: XlsxTest, DriveSyncTest, ListScreenTest, ManifestPermissionTest (weiter kein INTERNET)
+- [ ] 6. Durchlauf am Gerät mit dem Nutzer, README und Projektkarte, Gesamt-Check, `/harness-abschluss` | Beleg: docs/geraetetest.md, check.ps1 Exit 0, Prüfer-Urteil BESTANDEN
 
 ## Erledigt
 - 29.12.2026, Einheit 1: Projektgerüst und `check.ps1` (testDebugUnitTest, lintDebug, assembleDebug). Belege:

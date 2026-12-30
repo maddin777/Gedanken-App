@@ -10,19 +10,12 @@ Den Block unten liest die Harness maschinell: `schluessel: wert` oder `schluesse
 `- eintrag`-Zeilen darunter.
 
 ```harness
-status: erledigt
-ziel: Android-App "Gedanken" v0.1 - einen Gedanken mit einem Tipp einsprechen, er steht als Text in einer nach Datum sortierten Liste und verschwindet beim Abhaken
-ergebnis: installierte Debug-APK auf dem Pixel 7 Pro des Nutzers, ein Commit pro Einheit
+status: aktiv
+ziel: Gedanken v0.2 - die App öffnet mit der Liste, ein Eintrag lässt sich als "in Arbeit" markieren, Erledigtes von heute und dieser Woche ist zu sehen, und die Liste liegt als Excel-Datei in Google Drive
+ergebnis: aktualisierte Debug-APK auf dem Pixel 7 Pro des Nutzers mit allen bisherigen Einträgen, ein Commit pro Einheit
 scope:
   - app/**
-  - gradle/**
-  - gradlew
-  - gradlew.bat
-  - build.gradle.kts
-  - settings.gradle.kts
-  - gradle.properties
-  - check.ps1
-  - .gitignore
+  - gradle/libs.versions.toml
   - README.md
   - CLAUDE.md
   - docs/**
@@ -31,23 +24,51 @@ nie:
   - "**/*.jks"
   - "**/*.keystore"
   - "**/build/**"
+  - "app/schemas/**/1.json"
 fertig_wenn:
-  - check.ps1 endet mit Exit 0 (Unit-Tests, Lint, Debug-Build); jetzt rot, weil es noch kein Projekt gibt
-  - Test belegt - bricht die Aufnahme nach erkanntem Teiltext ab, ist dieser Text gespeichert
-  - Test belegt - die Liste ist nach Datum gruppiert und sortiert, auch über Mitternacht und Zeitumstellung
-  - Test belegt - ein abgehakter Eintrag ist aus der Liste weg und lässt sich kurz zurückholen
-  - Test belegt - das zusammengeführte Manifest enthält keine INTERNET-Berechtigung
-  - Am Gerät im Flugmodus - Kachel antippen, sprechen, Eintrag erscheint ohne weiteren Tipp (Protokoll in docs/geraetetest.md)
+  - check.ps1 endet mit Exit 0 (Unit-Tests, Lint, Debug-Build)
+  - Test belegt - das App-Symbol öffnet die Liste ohne Aufnahme, die Kachel nimmt weiter sofort auf (jetzt rot, das Symbol startet eine Aufnahme)
+  - Test belegt - eine Datenbank der Version 1 mit offenen und erledigten Einträgen behält nach der Umstellung alle Einträge (jetzt rot, es gibt keine Version 2)
+  - Test belegt - höchstens ein Eintrag ist in Arbeit, er steht oben, Abhaken und Rückgängig funktionieren damit (jetzt rot)
+  - Test belegt - der Rückblick zeigt Erledigtes von heute und von dieser Woche ab Montag, auch über Mitternacht und Zeitumstellung (jetzt rot)
+  - Test belegt - die Excel-Datei enthält alle Einträge mit Status und Datum, auch Sonderzeichen und Text, der wie eine Formel aussieht (jetzt rot)
+  - Test belegt - scheitert das Schreiben nach Drive, bleibt die Liste unverändert, die App zeigt es an und holt es nach (jetzt rot)
+  - Test belegt - das zusammengeführte Manifest enthält weiter keine INTERNET-Berechtigung
+  - Am Gerät - alle bisherigen Einträge sind nach dem Update da, und eine Änderung steht danach in der Datei in Drive (Protokoll in docs/geraetetest.md)
 checks:
   - powershell -NoProfile -ExecutionPolicy Bypass -File check.ps1
-haltepunkte: 2, 7
+haltepunkte: 3, 4
 ```
 
 `haltepunkte`: `keine` | `jede_einheit` | Einheitsnummern (`2, 4`). Nach einer
 Haltepunkt-Einheit (im Plan abgehakt) sperrt die Harness weitere Aenderungen, bis der
 Nutzer mit "weiter" (oder ja/ok/passt/los) antwortet.
 
-## Notizen
+## Notizen zu v0.2 (30.12.2026)
+
+### Entscheidungen des Nutzers
+- Drive-Weg: Excel-Datei über die Drive-App. Der Nutzer wählt einmal den Ort mit der Dateiauswahl von Android, danach
+  schreibt die App dieselbe Datei neu. Keine INTERNET-Berechtigung, keine Google-Anmeldung in der App.
+- Richtung: nur Handy nach Drive. Änderungen in der Tabelle werden überschrieben.
+
+### Annahmen (Nutzer kann widersprechen)
+- App-Symbol öffnet die Liste mit dem großen Knopf "Neuer Gedanke". Die Kachel nimmt weiter sofort auf.
+- Genau ein Eintrag ist in Arbeit. Er steht oben unter "In Arbeit". Ein anderer löst ihn ab, erneutes Antippen beendet es.
+- Rückblick "Geschafft" mit "Heute" und "Diese Woche" (ab Montag), nach Tagen, mit Anzahl. Von dort lässt sich ein Eintrag
+  wieder öffnen. Es zählt der Zeitpunkt des Abhakens, auch für alles schon Abgehakte.
+- Tabelle: eine Zeile je Eintrag, auch erledigte. Spalten: Gedanke, Status, Aufgenommen, Erledigt.
+- Geschrieben wird kurz nach jeder Änderung. Gelingt es nicht, holt die App es beim nächsten Öffnen nach und zeigt den Stand.
+- Die Gedanken liegen damit auch bei Google. Ohne eingerichtete Datei verlässt weiter nichts das Handy.
+
+### Größtes Risiko
+Ob Drive das Überschreiben derselben Datei zuverlässig annimmt (nach App-Neustart, offline, kürzerer Inhalt ohne Reste), ist
+nicht belegt. Deshalb kommt in Einheit 4 eine Probe mit Testdaten vor dem Einbau. Fällt sie durch, entscheidet der Nutzer
+neu, etwa für eine echte Google-Tabelle mit Internet-Berechtigung (Vertragsänderung).
+
+Zweites Risiko: Die Datenbank bekommt eine neue Spalte, und auf dem Handy liegen echte Einträge. Vor dem Update wird die
+Datei auf dem Handy gesichert, die Umstellung ist vorher getestet.
+
+## Notizen zu v0.1
 
 **Begriff:** Gewünscht war "TTS". Beschrieben ist Sprache zu Text, also Spracherkennung (STT). Geplant ist STT.
 
