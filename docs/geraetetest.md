@@ -156,3 +156,19 @@ Update mit `adb install -r`, davor und danach 30 Einträge, 2 offen, 28 erledigt
 
 Dabei gefunden und behoben: Die Uhr des Handys ging 1,6 s vor, das hätte falsche Warnungen auslösen können (`.harness/PROGRESS.md`,
 Entscheidungen).
+
+## Abgleich mit Drive, Durchlauf 2 (30.12.2026, 4879782)
+
+Update mit `adb install -r`, davor und danach 32 Einträge, 4 offen, 28 erledigt, Prüfsumme 415cba787113d122. Die Prüfsumme der App
+auf dem Handy ist die des Builds.
+
+| Probe | Ergebnis | Beleg |
+|---|---|---|
+| Zwei Einträge kurz nacheinander abhaken | bestanden | Protokoll: abgehakt 19:52:31 und 19:52:37, beide Fassungen nach 4 s angekommen. "In Drive gespeichert" sagt der Nutzer. |
+| Neustart, dann Kachel | bestanden | Gestartet 19:53:07, Aufnahme 19:53:54, Mikrofon nach 0,2 s bereit. Der Erkenner arbeitete erst nach 36,8 s, der Text (26 Zeichen) ist um 19:54:34 gespeichert. |
+| Abgleich nach dem Neustart, ohne neue Einrichtung | bestanden | 33 Zeilen um 19:54:36 übergeben, 8 s später angekommen. Datenbank: 33 Einträge, 3 offen, 30 erledigt. |
+| Tabelle am PC: beide erledigt, neuer Eintrag drin | bestanden | Aussage des Nutzers. |
+
+Am Gerät nicht erreicht: das zusätzliche Schreiben im Zweifelsfall. Die erste Fassung war schon angekommen, bevor die zweite
+geschrieben wurde. Dieser Weg ist nur durch Tests belegt. Ebenfalls nicht geprüft: mehrere Tage Abstand, voller Speicher,
+abgemeldetes Google-Konto.
