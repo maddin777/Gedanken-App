@@ -37,10 +37,12 @@ Schnelleinstellungen ganz herunterziehen, auf den Stift tippen und "Neuer Gedank
 "Drive" und dann "Ort in Drive wählen" antippen. In der Dateiauswahl links Google Drive wählen und speichern. Danach schreibt die
 App `Gedanken.xlsx` nach jeder Änderung neu, mit allen offenen und erledigten Gedanken.
 
-- **Nur in eine Richtung:** Ändere deine Gedanken in der App. Was du in der Tabelle änderst, überschreibt sie.
-- **Stand:** Unter "Drive" steht, wann die Tabelle zuletzt angekommen ist. Ohne Internet kommt sie später an.
+- **Nur in eine Richtung:** Ändere deine Gedanken in der App. Was du in der Tabelle änderst, überschreibt sie bei der nächsten Änderung in der App.
+- **Stand:** Unter "Drive" steht "In Drive gespeichert" mit Uhrzeit oder "Unterwegs zu Drive". Ohne Internet kommt sie später an.
+  Ob es die Datei noch gibt, merkt die App erst bei der nächsten Änderung.
 - **Wenn etwas nicht klappt:** Dann steht über der Liste "Die Tabelle in Drive ist nicht aktuell". Antippen zeigt, was zu tun
-  ist. Kommt die Tabelle nicht an, dauert die Warnung mindestens zehn Minuten und braucht WLAN.
+  ist. Kommt die Tabelle nicht an, erscheint die Warnung frühestens nach zehn Minuten, und nur wenn die App dann mindestens
+  30 Sekunden im WLAN offen ist.
 - **Papierkorb:** Liegt die Tabelle in Drive im Papierkorb, schreibt die App dort weiter und merkt es nicht.
 - **Abschalten:** "Abgleich abschalten" beendet das Schreiben. Die Tabelle bleibt in Drive, bis du sie dort löschst.
 
@@ -48,7 +50,8 @@ App `Gedanken.xlsx` nach jeder Änderung neu, mit allen offenen und erledigten G
 
 - Deutsch ist fest eingestellt. Fehlt das Sprachmodell, bietet die App das Laden an. Dafür muss das Handy einmal online sein.
 - Kein Backup der App: Beim Wechsel auf ein neues Handy kommen die Einträge nicht mit. Beim Deinstallieren gehen sie verloren.
-  Die Tabelle in Drive bleibt dann zum Nachlesen, die App kann sie nicht wieder einlesen.
+  Die Tabelle in Drive bleibt dann zum Nachlesen, die App kann sie nicht wieder einlesen. Wähle nach einer Neuinstallation
+  deshalb eine neue Datei, sonst überschreibt die leere Liste die alte Tabelle.
 - Geprüft auf einem Pixel 7 Pro mit Android 17. Nötig ist Android 13 mit Spracherkennung auf dem Gerät.
 
 ## Installieren

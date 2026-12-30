@@ -4,10 +4,10 @@
 > Nach jeder fertigen Einheit aktualisieren. Eine frische Sitzung muss allein hieraus weitermachen koennen.
 
 ## Aktuell
-Vertrag v0.2 ist seit 30.12.2026 `aktiv`. Nächste Einheit steht im Plan. Auf dem Pixel ist Version 0.2.0 (2344fef) installiert.
+Vertrag v0.2 ist seit 30.12.2026 `aktiv`. Nächste Einheit steht im Plan. Auf dem Pixel ist Version 0.2.0 (4879782) installiert.
 Vorher gesichert: `files/sicherung-v0.1/` im App-Ordner (alle drei Datenbankdateien, geprüft: 30 Einträge, 4 offen, 26 erledigt,
 Prüfsumme 52ef810a573e1c65). Die Umstellung ist gelaufen, alle 30 Einträge sind unverändert. Die Sicherung ist der einzige Rückweg,
-Version 0.1 öffnet die neue Datenbank nicht. GitHub hat noch Version 0.1, Push nur auf Anweisung. Offene Kleinigkeiten aus v0.1 stehen unter Entscheidungen (30.12.2026).
+Version 0.1 öffnet die neue Datenbank nicht. GitHub ist auf Wunsch des Nutzers seit 30.12.2026 öffentlich, gepusht bis 3d50742. Weiterer Push nur auf Anweisung. Offene Kleinigkeiten aus v0.1 stehen unter Entscheidungen (30.12.2026).
 Nach gewollten Änderungen am Aussehen Soll-Bilder neu aufnehmen (`gradlew testDebugUnitTest -PneueBilder`) und ansehen.
 In der Datenbank auf dem Handy stehen schon echte Einträge des Nutzers: nur mit `adb install -r` aktualisieren, nie
 deinstallieren oder App-Daten löschen.
@@ -72,6 +72,13 @@ Fehlersuche am Gerät: `adb logcat -s Gedanken` mitlaufen lassen (Abläufe ohne 
   nicht probiert, das gehört zu Einheit 6.
 
 ## Entscheidungen
+- 30.12.2026, v0.2, Prüfung von 4879782: BESTANDEN (frischer Klon, 201 Tests, zehn Gegenproben rot), stille Fehler 0 hoch, 3 mittel,
+  1 niedrig. Offen, der Nutzer entscheidet: (1) `onlineFor` beginnt je Prozess bei null, bei lauter kurzen Besuchen bleibt die
+  Warnung "kommt nicht an" aus. Umgekehrt zählt es ungesehen weiter und kann nach Rückkehr ins WLAN kurz falsch warnen. (2) Nach
+  beschädigter Liste dieselbe Datei neu gewählt: Der Schutz fällt weg, die Tabelle wird überschrieben. (3) Scheitert das Speichern
+  beim Abschalten, wirkt ein zweiter Versuch nicht, nach einem Neustart läuft der Abgleich weiter. (4) Kommt Fassung A erst nach dem
+  Schreiben von B an, gilt B als gespeichert, auch bei richtiger Uhr. (5) Uhr geht vor und nur mobile Daten: bleibt auf "Unterwegs".
+  (6) Drive-Aufrufe ohne Zeitgrenze. (7) Aufnahme verlassen, bevor das Mikrofon bereit ist und vor Ablauf von 5 s: kein Eintrag.
 - 30.12.2026, v0.2 Einheit 5, Umsetzung: Neue Berechtigung `ACCESS_NETWORK_STATE` (nur nachsehen, ob es WLAN gibt), weiter kein
   INTERNET. Gewarnt wird erst, wenn eine Fassung zehn Minuten unterwegs ist und es zuletzt 30 Sekunden am Stück WLAN gab. Wer nur
   mobile Daten nutzt, bekommt deshalb nie die Warnung "kommt nicht an", nur "Unterwegs zu Drive".
@@ -88,8 +95,8 @@ Fehlersuche am Gerät: `adb logcat -s Gedanken` mitlaufen lassen (Abläufe ohne 
   eine eigene Testuhr nehmen (ListScreenTest).
 - 30.12.2026, v0.2, aus der Drive-Probe für Einheit 5: "OK" beim Schreiben heißt nur "an Drive übergeben". Angekommen ist es, wenn die
   Änderungszeit der Datei danach über den Schreibzeitpunkt springt. Bleibt das mit Netz aus, muss die App es sagen und anbieten,
-  den Ort neu zu wählen. Im Papierkorb kommt alles an, die App kann ihn nicht erkennen, das gehört in die README. Offen: Nutzer
-  bestätigt den Weg am Haltepunkt.
+  den Ort neu zu wählen. Im Papierkorb kommt alles an, die App kann ihn nicht erkennen, das gehört in die README. Der Nutzer
+  hat den Weg am Haltepunkt bestätigt ("Weiter, einbauen").
 - 30.12.2026, v0.2: "In Arbeit" gilt für die ganze Tabelle, auch für abgehakte Einträge. So bringt "Rückgängig" den Zustand
   zurück, außer es wurde inzwischen etwas anderes begonnen.
 - 30.12.2026, v0.2: Der Nutzer will beim App-Symbol keine sofortige Aufnahme, nur bei der Kachel. Antippen des Symbols während
