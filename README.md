@@ -3,8 +3,9 @@
 Android-App für Gedanken, die sonst weg wären: antippen, sprechen, fertig. Der Gedanke steht als Text in einer Liste und
 verschwindet beim Abhaken.
 
-Alles bleibt auf dem Handy. Die App hat keine Internet-Berechtigung, gespeichert wird nur Text. Der Ton liegt bis zur
-Erkennung im Arbeitsspeicher und nie in einer Datei.
+Alles bleibt auf dem Handy, außer du schaltest den Abgleich mit Google Drive ein. Dann liegt die Liste zusätzlich als
+Excel-Tabelle bei Google. Die App selbst hat keine Internet-Berechtigung, das Hochladen übernimmt die Drive-App. Gespeichert
+wird nur Text. Der Ton liegt bis zur Erkennung im Arbeitsspeicher und nie in einer Datei.
 
 ## Bedienung
 
@@ -16,6 +17,7 @@ Erkennung im Arbeitsspeicher und nie in einer Datei.
 | In Arbeit nehmen | Dreieck rechts am Eintrag antippen. Er steht dann ganz oben. Es ist immer nur einer, ein anderer löst ihn ab. Die zwei Striche beenden es. |
 | Rückblick | Oben rechts "Geschafft" antippen. Du siehst, was du heute und diese Woche (ab Montag) abgehakt hast. Ein Häkchen wegnehmen holt den Eintrag zurück in die Liste. |
 | Text korrigieren | Eintrag antippen. |
+| Tabelle in Google Drive | Oben links "Drive" antippen, siehe unten. |
 
 - **Gesperrtes Handy:** Die Kachel nimmt auch dann auf. Die Liste bleibt dabei verborgen.
 - **Mittendrin weg:** Verlässt du die App, sobald "Ich höre zu" dasteht, erscheint die Aufnahme sofort in der Liste. Solange
@@ -30,10 +32,23 @@ Erkennung im Arbeitsspeicher und nie in einer Datei.
 
 Schnelleinstellungen ganz herunterziehen, auf den Stift tippen und "Neuer Gedanke" nach oben ziehen.
 
+### Tabelle in Google Drive
+
+"Drive" und dann "Ort in Drive wählen" antippen. In der Dateiauswahl links Google Drive wählen und speichern. Danach schreibt die
+App `Gedanken.xlsx` nach jeder Änderung neu, mit allen offenen und erledigten Gedanken.
+
+- **Nur in eine Richtung:** Ändere deine Gedanken in der App. Was du in der Tabelle änderst, überschreibt sie.
+- **Stand:** Unter "Drive" steht, wann die Tabelle zuletzt angekommen ist. Ohne Internet kommt sie später an.
+- **Wenn etwas nicht klappt:** Dann steht über der Liste "Die Tabelle in Drive ist nicht aktuell". Antippen zeigt, was zu tun
+  ist. Kommt die Tabelle nicht an, dauert die Warnung mindestens zehn Minuten und braucht WLAN.
+- **Papierkorb:** Liegt die Tabelle in Drive im Papierkorb, schreibt die App dort weiter und merkt es nicht.
+- **Abschalten:** "Abgleich abschalten" beendet das Schreiben. Die Tabelle bleibt in Drive, bis du sie dort löschst.
+
 ### Grenzen
 
 - Deutsch ist fest eingestellt. Fehlt das Sprachmodell, bietet die App das Laden an. Dafür muss das Handy einmal online sein.
-- Kein Backup: Beim Wechsel auf ein neues Handy kommen die Einträge nicht mit. Beim Deinstallieren gehen sie verloren.
+- Kein Backup der App: Beim Wechsel auf ein neues Handy kommen die Einträge nicht mit. Beim Deinstallieren gehen sie verloren.
+  Die Tabelle in Drive bleibt dann zum Nachlesen, die App kann sie nicht wieder einlesen.
 - Geprüft auf einem Pixel 7 Pro mit Android 17. Nötig ist Android 13 mit Spracherkennung auf dem Gerät.
 
 ## Installieren
@@ -60,6 +75,7 @@ D:\Android\Sdk\platform-tools\adb.exe install -r app\build\outputs\apk\debug\app
 | Stand und Entscheidungen | `.harness/PROGRESS.md` |
 | Spracherkennung am Handy | `docs/sprachprobe.md` |
 | Gerätetest, Messungen, Probe am Gerät | `docs/geraetetest.md` |
+| Wie sich Drive beim Schreiben verhält | `docs/driveprobe.md` |
 
 Soll-Bilder nach gewollten Änderungen am Aussehen neu aufnehmen und ansehen: `gradlew testDebugUnitTest -PneueBilder`.
 Abläufe am Gerät mitlesen, ohne Texte: `adb logcat -s Gedanken`.

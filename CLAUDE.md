@@ -1,6 +1,7 @@
 # Gedanken-App
 
-Android-App: Gedanken einsprechen, als abhakbare Liste nach Datum. Zielgerät Pixel 7 Pro. Alles bleibt auf dem Handy.
+Android-App: Gedanken einsprechen, als abhakbare Liste nach Datum. Zielgerät Pixel 7 Pro. Keine INTERNET-Berechtigung.
+Die Liste bleibt auf dem Handy, nur auf Wunsch schreibt die App sie über die Drive-App als Excel-Datei nach Google Drive.
 
 <!-- harness:start (von claude-harness verwaltet; Projektkarte darf angepasst werden) -->
 ## Harness
@@ -18,6 +19,7 @@ wenn du in dem Bereich arbeitest:
 | Stand, Plan, Entscheidungen | `.harness/PROGRESS.md` |
 | Spracherkennung, Ergebnis am Handy | `docs/sprachprobe.md` |
 | Gerätetest | `docs/geraetetest.md` |
+| Schreiben nach Drive, Verhalten und Grenzen | `docs/driveprobe.md` |
 | Tests ausfuehren | `powershell -NoProfile -ExecutionPolicy Bypass -File check.ps1` (Tests, Lint, Debug-Build, setzt JDK 17) |
 | Nie anfassen | `local.properties`, `*.jks`, `*.keystore`, `**/build/**` - zusaetzlich in `.harness/config.json` `geschuetzt` |
 
