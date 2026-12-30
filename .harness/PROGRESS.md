@@ -76,9 +76,13 @@ Fehlersuche am Gerät: `adb logcat -s Gedanken` mitlaufen lassen (Abläufe ohne 
   INTERNET. Gewarnt wird erst, wenn eine Fassung zehn Minuten unterwegs ist und es zuletzt 30 Sekunden am Stück WLAN gab. Wer nur
   mobile Daten nutzt, bekommt deshalb nie die Warnung "kommt nicht an", nur "Unterwegs zu Drive".
 - 30.12.2026, v0.2 Einheit 5, bekannte Grenzen: (1) Speichert Google Tabellen oder jemand anders die Datei, während eine Fassung
-  unterwegs ist, kann "gespeichert" zu früh dastehen. (2) Geht die Uhr des Handys deutlich vor, kann nach mehreren schnellen
-  Änderungen eine falsche Warnung kommen, die nächste angekommene Änderung räumt sie weg. (3) Im Papierkorb wird die Datei weiter
+  unterwegs ist, kann "gespeichert" zu früh dastehen. (2) Geht die Uhr des Handys nach, kann
+  bei schnellen Änderungen die Ankunft der vorigen Fassung als die der letzten gelten, die nächste Änderung prüft wieder. (3) Im Papierkorb wird die Datei weiter
   beschrieben, das ist nicht erkennbar. (4) War die Datenbank beschädigt, bleibt die Tabelle unberührt, bis ein neuer Ort gewählt ist.
+- 30.12.2026, v0.2 Einheit 6, Fund am Gerät: Drive nennt als Änderungszeit die Zeit des Servers, die Uhr des Pixels ging 1,6 s vor.
+  Android gleicht erst ab 2 s ab, das ist also normal. Der Vergleich "nach dem Schreiben" hätte dadurch nach dem Einrichten oder nach
+  schnellen Änderungen eine dauerhafte falsche Warnung auslösen können. Jetzt: Ist nach einem Sprung unklar, für welche Fassung er
+  gilt, schreibt die App nach 30 Sekunden einmal neu. Diese Fassung hat keinen Vorgänger, dann zählt jeder Sprung ohne Uhrvergleich.
 - 30.12.2026, v0.2 Einheit 5, Tests: Wartet ein Robolectric-Test länger als etwa fünf Sekunden auf der gemeinsamen Uhr, brechen in
   den folgenden Kachel-Tests die Aufnahmen ab. Das Zeichnen wartet dort, bis die neue Uhr die alte eingeholt hat. Kürzer warten oder
   eine eigene Testuhr nehmen (ListScreenTest).

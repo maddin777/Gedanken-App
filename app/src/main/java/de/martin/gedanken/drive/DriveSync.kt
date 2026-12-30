@@ -65,8 +65,12 @@ data class SyncRecord(
     /** Änderungszeit in Drive vor dem Schreiben und eigene Uhrzeit danach. */
     val before: Long? = null,
     val writtenAt: Long = 0,
+    /** Womöglich ist noch etwas anderes unterwegs: die leere Datei vom Anlegen oder ein abgebrochener Versuch. */
+    val unsettled: Boolean = true,
     /** Springt die Änderungszeit, kann das noch die vorige Fassung sein. */
     val ambiguous: Boolean = false,
+    /** Sie ist gesprungen, aber für welche Fassung, ist nicht zu erkennen. */
+    val doubt: Boolean = false,
     val missing: Boolean = false,
 )
 
@@ -209,7 +213,11 @@ class DriveSync(
                 mutex.withLock {
                     val record = store.load() ?: return@guarded
                     // Die Warnung geht weg, damit man sieht, dass etwas passiert. Kommt wieder nichts an, kommt sie wieder.
-                    store.save(record.copy(content = null, failed = false, missing = false, pendingSince = null))
+                    // Nach zehn Minuten ohne Ankunft ist nichts mehr unterwegs.
+                    val unsettled = !record.missing
+                    store.save(
+                        record.copy(content = null, unsettled = unsettled, failed = false, missing = false, pendingSince = null, doubt = false),
+                    )
                     show()
                 }
                 refresh()
@@ -233,11 +241,11 @@ class DriveSync(
         if (sum == record.content) return@withLock show()
 
         // Endet die App mitten im Schreiben, ist die Datei womöglich halb. Dann gilt sie beim nächsten Start als veraltet.
-        store.save(record.copy(content = null))
+        store.save(record.copy(content = null, unsettled = true))
         val written = try {
             withContext(io) {
                 val before = file.changedAt(record.uri)
-                file.write(record.uri, xlsx(rows))
+                file.write(record.uri, xlsx(rows, now()))
                 val at = now().toEpochMilli()
                 record.copy(
                     content = sum,
@@ -245,15 +253,16 @@ class DriveSync(
                     pendingSince = record.pendingSince ?: at,
                     before = before,
                     writtenAt = at,
-                    // Auch das Anlegen der leeren Datei oder ein abgebrochener Versuch kann noch unterwegs sein.
-                    ambiguous = record.pendingSince != null || before == null || record.content == null,
+                    unsettled = false,
+                    ambiguous = record.unsettled || record.pendingSince != null || before == null,
+                    doubt = false,
                 )
             }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             onError(e)
-            record.copy(content = null, failed = true)
+            record.copy(content = null, failed = true, unsettled = true)
         }
         store.save(written)
         if (!written.failed) log("Drive: ${rows.size} Zeilen übergeben")
@@ -290,15 +299,21 @@ class DriveSync(
             changed != null && changed != record.before ->
                 if (!record.ambiguous || changed >= record.writtenAt) {
                     log("Drive: angekommen")
-                    record.copy(savedAt = changed, pendingSince = null, missing = false)
+                    record.copy(savedAt = changed, pendingSince = null, missing = false, doubt = false)
                 } else {
-                    // Das war die vorige Fassung, die Datei gibt es also noch. Auf die letzte weiter warten.
-                    record.copy(before = changed, ambiguous = false, pendingSince = record.writtenAt, missing = false)
+                    // Die vorige Fassung, dann kommt die letzte noch. Oder schon die letzte, und die Uhr des Handys geht vor:
+                    // Android lässt zwei Sekunden Abweichung stehen. So oder so gibt es die Datei noch.
+                    record.copy(before = changed, ambiguous = false, doubt = true, pendingSince = record.writtenAt, missing = false)
                 }
+            // Kommt nichts mehr, klärt es eine neue Fassung ohne Vorgänger. Bei ihr zählt jeder Sprung, egal was die Uhr sagt.
+            record.doubt && onlineFor >= SETTLED && now().toEpochMilli() - record.writtenAt >= SETTLED.inWholeMilliseconds ->
+                record.copy(content = null, unsettled = false, pendingSince = null, doubt = false)
+                    .also { log("Drive: Ankunft unklar, schreibe neu") }
             onlineFor >= ONLINE_ENOUGH && now().toEpochMilli() - since >= PATIENCE.inWholeMilliseconds -> record.copy(missing = true)
             else -> record
         }
         if (checked != record) store.save(checked)
+        if (checked.content == null && record.content != null) writes.trySend(Unit)
         show()
         checked.pendingSince != null
     }
@@ -323,5 +338,8 @@ class DriveSync(
         /** So lange darf eine Fassung unterwegs sein, und so lange muss dabei zuletzt am Stück Netz gewesen sein. */
         val PATIENCE = 10.minutes
         val ONLINE_ENOUGH = 30.seconds
+
+        /** So lange bekommt die letzte Fassung Zeit, selbst noch anzukommen. */
+        val SETTLED = 30.seconds
     }
 }

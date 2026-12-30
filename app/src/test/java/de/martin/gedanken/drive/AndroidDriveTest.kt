@@ -78,7 +78,7 @@ class AndroidDriveTest {
 
     @Test
     fun `der Merkzettel übersteht einen Neustart, auch mit leeren Feldern, und lässt sich löschen`() {
-        val full = SyncRecord(uri, 1, "summe", failed = true, savedAt = 2, pendingSince = 3, before = 4, writtenAt = 5, ambiguous = true, missing = true)
+        val full = SyncRecord(uri, 1, "summe", failed = true, savedAt = 2, pendingSince = 3, before = 4, writtenAt = 5, unsettled = false, ambiguous = true, doubt = true, missing = true)
         listOf(full, SyncRecord(uri, 1), null).forEach {
             PreferencesSyncStore(context).save(it)
             assertEquals(it, PreferencesSyncStore(context).load())

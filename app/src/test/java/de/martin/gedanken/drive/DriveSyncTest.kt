@@ -5,6 +5,7 @@ import de.martin.gedanken.data.Thought
 import java.io.IOException
 import java.time.Instant
 import java.time.ZoneId
+import java.util.zip.ZipInputStream
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -21,8 +22,8 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -68,7 +69,10 @@ class DriveSyncTest {
             uploadAfter?.let { after -> test.backgroundScope.launch { delay(after); upload() } }
         }
 
-        fun upload() { changed = test.time().toEpochMilli() }
+        /** Drive nennt die Zeit des Servers. Geht die Uhr des Handys vor, liegt sie scheinbar vor dem Schreiben. */
+        var phoneAhead = Duration.ZERO
+
+        fun upload() { changed = test.time().toEpochMilli() - phoneAhead.inWholeMilliseconds }
     }
 
     private fun TestScope.time() = start.plusMillis(currentTime)
@@ -84,7 +88,11 @@ class DriveSyncTest {
 
     private fun TestScope.pass(time: Duration) { advanceTimeBy(time); runCurrent() }
 
-    private fun table() = xlsx(tableRows(dao.all.value, berlin))
+    private fun assertTable(bytes: ByteArray) = assertEquals(contents(xlsx(tableRows(dao.all.value, berlin))), contents(bytes))
+
+    private fun contents(bytes: ByteArray) = ZipInputStream(bytes.inputStream()).use { zip ->
+        generateSequence { zip.nextEntry }.map { it.name to zip.readBytes().decodeToString() }.toList()
+    }
 
     private suspend fun add(text: String) = dao.insert(Thought(text = text, createdAt = start))
 
@@ -105,7 +113,7 @@ class DriveSyncTest {
         val sync = sync(drive)
         sync.choose("drive:1")
         pass(3.seconds)
-        assertArrayEquals(table(), drive.written.single())
+        assertTable(drive.written.single())
         assertEquals("erst mit dem Hochladen", DriveState.Sending, sync.state.value)
         pass(5.seconds)
         assertEquals(DriveState.Saved(Instant.ofEpochMilli(drive.changed!!)), sync.state.value)
@@ -113,7 +121,7 @@ class DriveSyncTest {
         add("Eier")
         runCurrent()
         pass(3.seconds)
-        assertArrayEquals(table(), drive.written.last())
+        assertTable(drive.written.last())
         assertEquals(DriveState.Sending, sync.state.value)
         pass(5.seconds)
         assertTrue(sync.state.value is DriveState.Saved)
@@ -129,7 +137,7 @@ class DriveSyncTest {
         repeat(5) { add("schnell $it"); pass(Duration.ZERO) }
         pass(10.seconds)
         assertEquals(2, drive.written.size)
-        assertArrayEquals(table(), drive.written.last())
+        assertTable(drive.written.last())
         repeat(3) { sync.refresh(); pass(10.seconds) }
         assertEquals(2, drive.written.size)
     }
@@ -179,7 +187,7 @@ class DriveSyncTest {
         pass(10.seconds)
         assertTrue(sync.state.value is DriveState.Saved)
         assertEquals(setOf("drive:2"), drive.kept)
-        assertArrayEquals(table(), drive.written.last())
+        assertTable(drive.written.last())
     }
 
     @Test
@@ -223,7 +231,7 @@ class DriveSyncTest {
         sync.refresh()
         pass(10.seconds)
         assertTrue(sync.state.value is DriveState.Saved)
-        assertArrayEquals(table(), drive.written.last())
+        assertTable(drive.written.last())
     }
 
     @Test
@@ -241,7 +249,7 @@ class DriveSyncTest {
         assertTrue("sagt nicht sofort etwas Falsches", sync.state.value is DriveState.Saved || sync.state.value == DriveState.Sending)
         drive.uploadAfter = null
         pass(5.seconds)
-        assertArrayEquals(table(), drive.written.last())
+        assertTable(drive.written.last())
         process.cancel()
         val count = drive.written.size
 
@@ -332,7 +340,7 @@ class DriveSyncTest {
         sync.refresh()
         pass(10.seconds)
         assertTrue(sync.state.value is DriveState.Saved)
-        assertArrayEquals(table(), drive.written.last())
+        assertTable(drive.written.last())
     }
 
     @Test
@@ -384,7 +392,7 @@ class DriveSyncTest {
         sync.refresh()
         pass(10.seconds)
         assertTrue(sync.state.value is DriveState.Saved)
-        assertArrayEquals(table(), drive.written.last())
+        assertTable(drive.written.last())
     }
 
     @Test
@@ -403,6 +411,59 @@ class DriveSyncTest {
         drive.upload()
         pass(3.seconds)
         assertTrue(sync.state.value is DriveState.Saved)
+    }
+
+    @Test
+    fun `geht die Uhr des Handys vor, kommen Einrichten, schnelle Änderungen und neuer Versuch trotzdem an`() = runTest {
+        val drive = FakeDrive(this)
+        drive.phoneAhead = 5.seconds
+        val sync = sync(drive)
+        val seen = mutableListOf<DriveState>()
+        backgroundScope.launch { sync.state.collect { seen += it } }
+        sync.choose("drive:1")
+        pass(12.minutes)
+        assertTrue(sync.state.value is DriveState.Saved)
+        assertEquals("einmal zur Sicherheit neu", 2, drive.written.size)
+        assertNotEquals("für Drive eine neue Fassung", drive.written[0].toList(), drive.written[1].toList())
+
+        add("A")
+        pass(3.seconds)
+        add("B")
+        pass(12.minutes)
+        assertTrue(sync.state.value is DriveState.Saved)
+        assertTable(drive.written.last())
+        assertTrue("höchstens einmal zusätzlich", drive.written.size <= 5)
+        assertTrue("keine falsche Warnung", seen.none { it.needsUser })
+
+        drive.uploadAfter = null
+        add("kommt nicht an")
+        pass(12.minutes)
+        assertEquals(DriveState.Missing, sync.state.value)
+        drive.uploadAfter = 3.seconds
+        seen.clear()
+        sync.retry()
+        pass(12.minutes)
+        assertTrue(sync.state.value is DriveState.Saved)
+        assertTrue(DriveState.Missing !in seen.drop(1))
+    }
+
+    @Test
+    fun `geht die Uhr vor und wird die Datei nach der ersten Fassung gelöscht, kommt die Warnung trotzdem`() = runTest {
+        val drive = FakeDrive(this)
+        drive.phoneAhead = 5.seconds
+        val sync = sync(drive)
+        backgroundScope.launch { sync.state.collect {} }
+        sync.choose("drive:1")
+        pass(2.minutes)
+        assertTrue(sync.state.value is DriveState.Saved)
+        drive.uploadAfter = null
+        add("A")
+        pass(3.seconds)
+        add("B")
+        pass(1.seconds)
+        drive.upload() // Nur A, danach ist die Datei weg.
+        pass(13.minutes)
+        assertEquals(DriveState.Missing, sync.state.value)
     }
 
     @Test

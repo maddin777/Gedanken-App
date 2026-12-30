@@ -140,4 +140,19 @@ Erledigt-Zeit aller Einträge.
 | vor dem Update | Version 1 | 30 | 4 | 26 | 52ef810a573e1c65 |
 | nach dem ersten Öffnen | Version 2 | 30 | 4 | 26 | 52ef810a573e1c65 |
 
-Die neue Oberfläche hat der Nutzer hier noch nicht beurteilt, das gehört zum Durchlauf in Einheit 6.
+Die neue Oberfläche hat der Nutzer beim Durchlauf unten beurteilt.
+
+## Abgleich mit Drive, Durchlauf 1 (30.12.2026, 6f6c59a)
+
+Update mit `adb install -r`, davor und danach 30 Einträge, 2 offen, 28 erledigt, Prüfsumme e1725615d1e335f9.
+
+| Probe | Ergebnis | Beleg |
+|---|---|---|
+| Ort in Drive wählen | bestanden | Protokoll: 30 Zeilen um 19:38:34 übergeben, 4 s später angekommen. |
+| Aufnahme, danach in der Tabelle | bestanden | 19:38:51 gespeichert, 31 Zeilen übergeben, nach weiteren 4 s angekommen. |
+| Zweite Aufnahme, laut Nutzer über die Kachel bei gesperrtem Handy | bestanden | 19:39:12 gespeichert, 32 Zeilen übergeben, nach 4 s angekommen. Datenbank danach: 32 Einträge. |
+| Beide Texte stehen in der Tabelle | bestanden | Aussage des Nutzers, am PC in Drive angesehen. Die Tabelle selbst wurde hier nicht ausgelesen. |
+| Neue Oberfläche | "Passt so" | Aussage des Nutzers. |
+
+Dabei gefunden und behoben: Die Uhr des Handys ging 1,6 s vor, das hätte falsche Warnungen auslösen können (`.harness/PROGRESS.md`,
+Entscheidungen).

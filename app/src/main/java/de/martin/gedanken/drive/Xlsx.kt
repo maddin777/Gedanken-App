@@ -32,7 +32,8 @@ fun checksum(rows: List<TableRow>): String =
 private const val FORMAT = 1
 
 /** Kleinste Excel-Datei mit echten Datumswerten. Gedanken stehen als Text da, auch wenn sie wie eine Formel aussehen. */
-fun xlsx(rows: List<TableRow>): ByteArray {
+/** [at] steht in der Datei, damit auch eine unveränderte Tabelle für Drive eine neue Fassung ist. */
+fun xlsx(rows: List<TableRow>, at: Instant = Instant.now()): ByteArray {
     val sheet = buildString {
         append(HEAD).append("<worksheet xmlns=\"$MAIN\">")
         append("<sheetViews><sheetView workbookViewId=\"0\"><pane ySplit=\"1\" topLeftCell=\"A2\" activePane=\"bottomLeft\" state=\"frozen\"/></sheetView></sheetViews>")
@@ -53,7 +54,7 @@ fun xlsx(rows: List<TableRow>): ByteArray {
     val out = ByteArrayOutputStream()
     ZipOutputStream(out).use { zip ->
         (PARTS + ("xl/worksheets/sheet1.xml" to sheet)).forEach { (name, content) ->
-            zip.putNextEntry(ZipEntry(name))
+            zip.putNextEntry(ZipEntry(name).apply { time = at.toEpochMilli() })
             zip.write(content.toByteArray())
             zip.closeEntry()
         }

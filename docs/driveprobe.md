@@ -54,6 +54,9 @@ aufs Handy und enthält alle Zellen aus `offline-b`, mit Umlauten, Emoji und Zei
 - **Ankunft erkennen:** Nach jedem Hochladen lag die Änderungszeit der Datei 1 bis 3 Sekunden nach dem Schreiben (nach dem Flugmodus
   107 Sekunden, dort womöglich durch Google Tabellen). Bei der gelöschten Datei blieb sie über 90 Sekunden und zwei Versuche
   unverändert. Damit kann die App melden, wenn etwas nicht ankommt.
+- **Nachtrag vom selben Tag, Durchlauf mit der App:** Die 1 bis 3 Sekunden sind gegen die Uhr des Handys gemessen und taugen nicht als
+  Regel. Drive nennt die Zeit des Servers, das Handy ging 1,6 Sekunden vor (gegen den PC gemessen, der auf 0,02 Sekunden stimmt). In
+  der App lag die Änderungszeit einmal 0,16 Sekunden vor dem Ende des Schreibens. Verlässlich ist nur, dass sie springt.
 
 Der Download kam vom Nutzer im Browser am PC, nach dem Wiederherstellen aus dem Papierkorb. Er sah in Drive immer nur eine Datei. Die
 Drive-Verbindung von Claude fand die Datei nicht, vermutlich ein anderes Google-Konto.

@@ -55,7 +55,9 @@ class PreferencesSyncStore(context: Context) : SyncStore {
             pendingSince = time("pendingSince"),
             before = time("before"),
             writtenAt = getLong("writtenAt", 0),
+            unsettled = getBoolean("unsettled", true),
             ambiguous = getBoolean("ambiguous", false),
+            doubt = getBoolean("doubt", false),
             missing = getBoolean("missing", false),
         )
     }
@@ -67,7 +69,9 @@ class PreferencesSyncStore(context: Context) : SyncStore {
             editor.putString("uri", record.uri)
             editor.putString("content", record.content)
             editor.putBoolean("failed", record.failed)
+            editor.putBoolean("unsettled", record.unsettled)
             editor.putBoolean("ambiguous", record.ambiguous)
+            editor.putBoolean("doubt", record.doubt)
             editor.putBoolean("missing", record.missing)
             time("setUpAt", record.setUpAt)
             time("savedAt", record.savedAt)
