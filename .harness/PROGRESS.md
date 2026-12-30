@@ -6,7 +6,7 @@
 ## Aktuell
 Vertrag v0.2 ist seit 30.12.2026 `aktiv`. Nächste Einheit steht im Plan. Auf dem Pixel ist Version 0.2.0 (2344fef) installiert.
 Vorher gesichert: `files/sicherung-v0.1/` im App-Ordner (alle drei Datenbankdateien, geprüft: 30 Einträge, 4 offen, 26 erledigt,
-Prüfsumme 52ef810a573e1c65). Die Umstellung läuft beim ersten Öffnen, danach nachzählen. Die Sicherung ist der einzige Rückweg,
+Prüfsumme 52ef810a573e1c65). Die Umstellung ist gelaufen, alle 30 Einträge sind unverändert. Die Sicherung ist der einzige Rückweg,
 Version 0.1 öffnet die neue Datenbank nicht. GitHub hat noch Version 0.1, Push nur auf Anweisung. Offene Kleinigkeiten aus v0.1 stehen unter Entscheidungen (30.12.2026).
 Nach gewollten Änderungen am Aussehen Soll-Bilder neu aufnehmen (`gradlew testDebugUnitTest -PneueBilder`) und ansehen.
 In der Datenbank auf dem Handy stehen schon echte Einträge des Nutzers: nur mit `adb install -r` aktualisieren, nie
@@ -19,7 +19,7 @@ Fehlersuche am Gerät: `adb logcat -s Gedanken` mitlaufen lassen (Abläufe ohne 
      Schritte aendern/ergaenzen/streichen: unter "Entscheidungen" begruenden und dem Nutzer berichten. -->
 - [x] 1. App-Symbol öffnet die Liste statt der Aufnahme, Kachel unverändert. Dazu die offene Lücke: startet das Mikrofon gar nicht und geht der Bildschirm aus, bleibt ein Eintrag stehen | Beleg: CaptureLaunchTest, CaptureFlowTest
 - [x] 2. "In Arbeit": neue Spalte mit Umstellung der Datenbank auf Version 2, ein Eintrag markierbar, steht oben | Beleg: MigrationTest (alle Einträge der Version 1 bleiben), ThoughtDaoTest, ListModelTest, ListScreenTest, ScreenshotTest
-- [ ] 3. ⏸ Rückblick "Geschafft" (Heute, Diese Woche), wieder öffnen möglich; danach Datenbank auf dem Handy sichern und App aktualisieren | Beleg: ReviewTest (Wochenanfang, Mitternacht, Zeitumstellung), ScreenshotTest, Einträge vor und nach dem Update gezählt
+- [x] 3. ⏸ Rückblick "Geschafft" (Heute, Diese Woche), wieder öffnen möglich; danach Datenbank auf dem Handy sichern und App aktualisieren | Beleg: ReviewTest (Wochenanfang, Mitternacht, Zeitumstellung), ScreenshotTest, Einträge vor und nach dem Update gezählt
 - [ ] 4. ⏸ Drive-Probe mit Testdaten am Pixel: Datei anlegen, nach App-Neustart überschreiben, kürzerer Inhalt, offline schreiben, in Google Tabellen öffnen | Beleg: docs/driveprobe.md vollständig mit Urteil; wird bei beiden Urteilen abgehakt
 - [ ] 5. Abgleich nach Drive: Excel-Datei erzeugen, nach Änderungen schreiben, Fehler zeigen und nachholen, Einrichten und Abschalten | Beleg: XlsxTest, DriveSyncTest, ListScreenTest, ManifestPermissionTest (weiter kein INTERNET)
 - [ ] 6. Durchlauf am Gerät mit dem Nutzer, README und Projektkarte, Gesamt-Check, `/harness-abschluss` | Beleg: docs/geraetetest.md, check.ps1 Exit 0, Prüfer-Urteil BESTANDEN
@@ -60,9 +60,9 @@ Fehlersuche am Gerät: `adb logcat -s Gedanken` mitlaufen lassen (Abläufe ohne 
 - 30.12.2026, v0.2 Einheit 2: "In Arbeit" mit Datenbank-Version 2 (Spalte `startedAt`). Belege: check.ps1 Exit 0 mit 148 Tests,
   MigrationTest legt eine Datei nach dem eingecheckten Schema 1 an und vergleicht danach jedes Feld aller Zeilen, `1.json`
   unverändert, acht eingebaute Fehler alle erkannt, vier Bilder angesehen.
-- 30.12.2026, v0.2 Einheit 3, Code (2344fef): Rückblick "Geschafft", wieder öffnen mit "Rückgängig". Belege: check.ps1 Exit 0 mit
+- 30.12.2026, v0.2 Einheit 3 (2344fef): Rückblick "Geschafft", wieder öffnen mit "Rückgängig". Belege: check.ps1 Exit 0 mit
   161 Tests, ReviewTest (Montag 0 Uhr, Jahreswechsel, beide Zeitumstellungen), sechs eingebaute Fehler alle erkannt, Bilder
-  angesehen.
+  angesehen, Einträge vor und nach dem Update gleich (docs/geraetetest.md).
 
 ## Entscheidungen
 - 30.12.2026, v0.2: "In Arbeit" gilt für die ganze Tabelle, auch für abgehakte Einträge. So bringt "Rückgängig" den Zustand

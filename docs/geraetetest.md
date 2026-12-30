@@ -128,3 +128,16 @@ von vorher sind noch da, dazu genau die drei neuen.
 Für Test 15 und 16 fehlt das Ablaufprotokoll (Datei leer, danach Neustart). Belegt sind Text und Zeit durch die Datenbank,
 die Bedienung (Flugmodus, Kachel, kein weiterer Tipp, "Tippen") sagt nur der Nutzer. Mit Protokoll belegt ist derselbe Weg in
 Runde 4 am Stand davor.
+
+## Update auf 0.2.0 (30.12.2026)
+
+Installiert mit `adb install -r` (Commit 2344fef), vorher alle drei Datenbankdateien im App-Ordner gesichert
+(`files/sicherung-v0.1/`). Gezählt an einer Kopie, ohne Texte zu lesen. Die Prüfsumme umfasst Kennung, Text, Aufnahmezeit und
+Erledigt-Zeit aller Einträge.
+
+| | Datenbank | Einträge | offen | erledigt | Prüfsumme |
+|---|---|---|---|---|---|
+| vor dem Update | Version 1 | 30 | 4 | 26 | 52ef810a573e1c65 |
+| nach dem ersten Öffnen | Version 2 | 30 | 4 | 26 | 52ef810a573e1c65 |
+
+Die neue Oberfläche hat der Nutzer hier noch nicht beurteilt, das gehört zum Durchlauf in Einheit 6.
