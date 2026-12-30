@@ -1,0 +1,70 @@
+package de.martin.driveprobe
+
+import android.content.Context
+import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.Uri
+import android.os.SystemClock
+import android.provider.DocumentsContract.Document
+import java.io.File
+import java.security.MessageDigest
+import java.time.LocalTime
+
+/** Schreibt erfundene Einträge und hält jeden Schritt in protokoll.txt fest. */
+class Probe(private val context: Context) {
+    private val log = File(context.filesDir, "protokoll.txt")
+    private val chosen = File(context.filesDir, "uri.txt")
+
+    fun note(text: String) = synchronized(LOCK) { log.appendText("${LocalTime.now()} $text\n") }
+
+    fun choose(uri: Uri, flags: Int) {
+        note("GEWÄHLT authority=${uri.authority} flags=$flags")
+        try {
+            context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+        } catch (e: Exception) { note("BERECHTIGUNG $e") }
+        chosen.writeText(uri.toString())
+    }
+
+    fun write(step: String, count: Int, mode: String = "wt") = synchronized(LOCK) {
+        val uri = Uri.parse(chosen.readText())
+        val resolver = context.contentResolver
+        val net = context.getSystemService(ConnectivityManager::class.java).activeNetwork != null
+        val kept = resolver.persistedUriPermissions.map { "r=${it.isReadPermission},w=${it.isWritePermission}" }
+        val bytes = xlsx(rows(step, count))
+        note("SCHREIBEN $step zeilen=$count modus=$mode bytes=${bytes.size} sha=${sha(bytes)} netz=$net pid=${android.os.Process.myPid()} berechtigung=$kept")
+        val start = SystemClock.elapsedRealtime()
+        var phase = "öffnen"
+        try {
+            val out = resolver.openOutputStream(uri, mode) ?: error("kein Strom")
+            try { phase = "schreiben"; out.write(bytes) } finally { if (phase == "schreiben") phase = "schließen"; out.close() }
+            note("  OK nach ${SystemClock.elapsedRealtime() - start} ms")
+        } catch (e: Exception) { note("  FEHLER beim $phase nach ${SystemClock.elapsedRealtime() - start} ms: $e") }
+        state(uri)
+    }
+
+    fun state(uri: Uri = Uri.parse(chosen.readText())) {
+        try {
+            val back = context.contentResolver.openInputStream(uri)!!.use { it.readBytes() }
+            note("  zurückgelesen bytes=${back.size} sha=${sha(back)}")
+            File(context.filesDir, "kopie.xlsx").writeBytes(back)
+        } catch (e: Exception) { note("  FEHLER beim Zurücklesen: $e") }
+        try {
+            context.contentResolver.query(uri, null, null, null, null)?.use { c ->
+                if (!c.moveToFirst()) note("  Angaben: keine Zeile")
+                else note("  Alle Spalten: " + c.columnNames.joinToString { n -> "$n=" + c.getString(c.getColumnIndex(n)) })
+                if (c.moveToFirst()) note("  Angaben: " + listOf(Document.COLUMN_DISPLAY_NAME, Document.COLUMN_SIZE, Document.COLUMN_LAST_MODIFIED, Document.COLUMN_FLAGS, Document.COLUMN_MIME_TYPE)
+                    .joinToString { n -> "$n=" + c.getColumnIndex(n).let { if (it < 0) "-" else c.getString(it) } })
+            } ?: note("  Angaben: keine Antwort")
+        } catch (e: Exception) { note("  FEHLER bei den Angaben: $e") }
+    }
+
+    private fun rows(step: String, count: Int) = listOf(listOf("Gedanke", "Status", "Fassung")) +
+        listOf("=1+1", "Müll & <Öl> „holen“ 🙂", "zwei\nZeilen").map { listOf(it, "offen", step) } +
+        (1..(count - 3)).map { listOf("Erfundener Eintrag $it", if (it % 2 == 0) "erledigt" else "offen", step) }
+
+    private fun sha(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }.take(16)
+
+    fun text(): String = if (log.exists()) log.readText() else ""
+
+    companion object { private val LOCK = Any() }
+}

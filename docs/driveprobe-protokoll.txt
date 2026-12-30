@@ -1,0 +1,61 @@
+18:36:03.460162 FEHLER java.io.FileNotFoundException: /data/user/0/de.martin.driveprobe/files/uri.txt: open failed: ENOENT (No such file or directory)
+18:40:32.189114 GEWÄHLT authority=com.google.android.apps.docs.storage flags=67
+18:40:32.228212 SCHREIBEN 1-anlegen zeilen=300 modus=wt bytes=2743 sha=be69392ba081795a netz=true pid=27470 berechtigung=[r=true,w=true]
+18:40:32.297172   OK nach 69 ms
+18:40:32.340073   zurückgelesen bytes=2743 sha=be69392ba081795a
+18:40:32.348233   Angaben: _display_name=Gedanken-Probe.xlsx, _size=2743, last_modified=1798652431955, flags=455, mime_type=application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+18:41:36.709602 STAND
+18:41:36.756582   zurückgelesen bytes=2743 sha=be69392ba081795a
+18:41:36.765877   Angaben: _display_name=Gedanken-Probe.xlsx, _size=2743, last_modified=1798652434466, flags=455, mime_type=application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+18:42:04.186545 SCHREIBEN 2-nach-beenden zeilen=280 modus=wt bytes=2723 sha=086ee60ebe2d7aba netz=true pid=28644 berechtigung=[r=true,w=true]
+18:42:04.300522   OK nach 109 ms
+18:42:04.516813   zurückgelesen bytes=2723 sha=086ee60ebe2d7aba
+18:42:04.536887   Angaben: _display_name=Gedanken-Probe.xlsx, _size=2723, last_modified=1798652434466, flags=455, mime_type=application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+18:42:16.932269 SCHREIBEN 3-kurz zeilen=3 modus=wt bytes=1753 sha=024ac081db128d3f netz=true pid=28674 berechtigung=[r=true,w=true]
+18:42:17.054173   OK nach 119 ms
+18:42:18.093226   zurückgelesen bytes=1753 sha=024ac081db128d3f
+18:42:18.106740   Angaben: _display_name=Gedanken-Probe.xlsx, _size=1753, last_modified=1798652525927, flags=455, mime_type=application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+18:42:30.200234 STAND
+18:42:30.266521   zurückgelesen bytes=1753 sha=024ac081db128d3f
+18:42:30.286068   Angaben: _display_name=Gedanken-Probe.xlsx, _size=1753, last_modified=1798652539021, flags=455, mime_type=application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+18:42:39.800681 SCHREIBEN 4-gesperrt zeilen=20 modus=wt bytes=1845 sha=522b9eca42a700c7 netz=true pid=28749 berechtigung=[r=true,w=true]
+18:42:39.944913   OK nach 140 ms
+18:42:40.289449   zurückgelesen bytes=1845 sha=522b9eca42a700c7
+18:42:40.315418   Angaben: _display_name=Gedanken-Probe.xlsx, _size=1845, last_modified=1798652539021, flags=455, mime_type=application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+18:43:00.372449 STAND
+18:43:00.469879   zurückgelesen bytes=1845 sha=522b9eca42a700c7
+18:43:00.499098   Angaben: _display_name=Gedanken-Probe.xlsx, _size=1845, last_modified=1798652562314, flags=455, mime_type=application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+18:43:45.348806 SCHREIBEN offline-a zeilen=40 modus=wt bytes=1912 sha=87883b35fb01e9ef netz=false pid=28749 berechtigung=[r=true,w=true]
+18:43:45.390258   OK nach 41 ms
+18:43:45.467249   zurückgelesen bytes=1912 sha=87883b35fb01e9ef
+18:43:45.474448   Angaben: _display_name=Gedanken-Probe.xlsx, _size=1912, last_modified=1798652562314, flags=327, mime_type=application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+18:43:49.485319 SCHREIBEN offline-b zeilen=5 modus=wt bytes=1784 sha=d7427a7e2bfe100b netz=false pid=28749 berechtigung=[r=true,w=true]
+18:43:49.694360   OK nach 209 ms
+18:43:49.859162   zurückgelesen bytes=1784 sha=d7427a7e2bfe100b
+18:43:49.891992   Angaben: _display_name=Gedanken-Probe.xlsx, _size=1784, last_modified=1798652562314, flags=327, mime_type=application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+18:46:31.349312 STAND
+18:46:31.447921   zurückgelesen bytes=8108 sha=3303da7e70c33beb
+18:46:31.603393   Angaben: _display_name=Gedanken-Probe.xlsx, _size=8108, last_modified=1798652736641, flags=455, mime_type=application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+18:46:59.347087 STAND
+18:46:59.692123   zurückgelesen bytes=8108 sha=3303da7e70c33beb
+18:46:59.712701   Angaben: _display_name=Gedanken-Probe.xlsx, _size=8108, last_modified=1798652736641, flags=455, mime_type=application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+18:47:13.780808 SCHREIBEN 6-nach-tabelle zeilen=7 modus=wt bytes=1798 sha=2030f0e625b1a1c3 netz=true pid=30014 berechtigung=[r=true,w=true]
+18:47:14.013751   OK nach 232 ms
+18:47:14.472925   zurückgelesen bytes=1798 sha=2030f0e625b1a1c3
+18:47:14.588381   Angaben: _display_name=Gedanken-Probe.xlsx, _size=1798, last_modified=1798652736641, flags=455, mime_type=application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+18:47:54.694347 STAND
+18:47:54.822391   zurückgelesen bytes=1798 sha=2030f0e625b1a1c3
+18:47:54.995916   Angaben: _display_name=Gedanken-Probe.xlsx, _size=1798, last_modified=1798652835569, flags=455, mime_type=application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+18:50:15.205910 STAND
+18:50:15.515087   zurückgelesen bytes=1798 sha=2030f0e625b1a1c3
+18:50:15.546510   Angaben: _display_name=Gedanken-Probe.xlsx, _size=1798, last_modified=1798652835569, flags=455, mime_type=application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+18:50:19.680377 SCHREIBEN 7-papierkorb zeilen=9 modus=wt bytes=1805 sha=ab1a522e8027e39f netz=true pid=30014 berechtigung=[r=true,w=true]
+18:50:19.782077   OK nach 101 ms
+18:50:20.501224   zurückgelesen bytes=1805 sha=ab1a522e8027e39f
+18:50:20.550935   Angaben: _display_name=Gedanken-Probe.xlsx, _size=1805, last_modified=1798652835569, flags=455, mime_type=application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+18:50:50.629727 STAND
+18:50:50.706955   zurückgelesen bytes=1805 sha=ab1a522e8027e39f
+18:50:50.819792   Angaben: _display_name=Gedanken-Probe.xlsx, _size=1805, last_modified=1798653022173, flags=455, mime_type=application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+18:51:15.364209 STAND
+18:51:15.807517   zurückgelesen bytes=1805 sha=ab1a522e8027e39f
+18:51:15.843189   Angaben: _display_name=Gedanken-Probe.xlsx, _size=1805, last_modified=1798653022173, flags=455, mime_type=application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
