@@ -59,17 +59,36 @@ class ListActions(
     val onStart: (Thought) -> Unit,
     val onStop: (Thought) -> Unit,
     val onReview: () -> Unit,
+    val onDrive: () -> Unit,
     val onRecord: () -> Unit,
     val onType: () -> Unit,
 )
 
 @Composable
-fun ListScreen(open: OpenList?, doneToday: Int, notice: Notice?, actions: ListActions) {
+fun ListScreen(open: OpenList?, doneToday: Int, driveNeedsUser: Boolean, notice: Notice?, actions: ListActions) {
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-        TextButton(onClick = actions.onReview, modifier = Modifier.align(Alignment.End).padding(horizontal = 12.dp)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            TextButton(onClick = actions.onDrive) {
+                Text(stringResource(R.string.drive_open), style = MaterialTheme.typography.titleMedium)
+            }
+            TextButton(onClick = actions.onReview) {
+                Text(
+                    if (doneToday > 0) stringResource(R.string.review_open_today, doneToday) else stringResource(R.string.review_title),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+            }
+        }
+        // Bleibt stehen, bis es behoben ist. Sonst verlässt man sich auf eine Tabelle, die längst veraltet ist.
+        if (driveNeedsUser) {
             Text(
-                if (doneToday > 0) stringResource(R.string.review_open_today, doneToday) else stringResource(R.string.review_title),
-                style = MaterialTheme.typography.titleMedium,
+                stringResource(R.string.drive_alert),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onErrorContainer,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)
+                    .clip(MaterialTheme.shapes.medium)
+                    .background(MaterialTheme.colorScheme.errorContainer)
+                    .clickable(onClick = actions.onDrive)
+                    .padding(horizontal = 12.dp, vertical = 16.dp),
             )
         }
         Box(Modifier.fillMaxWidth().weight(1f)) {

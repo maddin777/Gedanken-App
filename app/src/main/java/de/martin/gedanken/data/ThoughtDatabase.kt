@@ -17,12 +17,14 @@ abstract class ThoughtDatabase : RoomDatabase() {
     abstract fun thoughts(): ThoughtDao
 
     companion object {
+        const val FILE = "gedanken.db"
+
         /**
          * Bewusst ohne fallbackToDestructiveMigration: Fehlt später eine Migration, soll die App laut scheitern
          * und nicht still alle Gedanken löschen. Aus demselben Grund [KeepDamagedFile].
          */
         fun open(context: Context): ThoughtDatabase =
-            Room.databaseBuilder(context.applicationContext, ThoughtDatabase::class.java, "gedanken.db")
+            Room.databaseBuilder(context.applicationContext, ThoughtDatabase::class.java, FILE)
                 .openHelperFactory(KeepDamagedFile(context.getString(R.string.list_damaged)))
                 .addMigrations(AddStartedAt)
                 .build()

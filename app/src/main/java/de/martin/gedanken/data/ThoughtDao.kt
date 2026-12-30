@@ -56,6 +56,9 @@ interface ThoughtDao {
     @Query("SELECT * FROM thought WHERE doneAt IS NULL ORDER BY createdAt DESC, id DESC")
     fun observeOpen(): Flow<List<Thought>>
 
+    @Query("SELECT * FROM thought")
+    fun observeAll(): Flow<List<Thought>>
+
     @Query("SELECT * FROM thought WHERE doneAt IS NOT NULL")
     fun observeDone(): Flow<List<Thought>>
 }

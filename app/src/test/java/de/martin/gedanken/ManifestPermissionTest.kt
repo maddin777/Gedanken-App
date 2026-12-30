@@ -9,7 +9,8 @@ import org.junit.Test
 import org.w3c.dom.Element
 
 /**
- * Alles bleibt auf dem Handy: Das zusammengeführte Manifest darf keine INTERNET-Berechtigung enthalten,
+ * Die App selbst geht nie ins Internet, auch der Abgleich mit Drive läuft über die Drive-App. Das zusammengeführte Manifest
+ * darf keine INTERNET-Berechtigung enthalten,
  * auch keine, die eine Bibliothek mitbringt. Die Pfade übergibt app/build.gradle.kts.
  */
 class ManifestPermissionTest {

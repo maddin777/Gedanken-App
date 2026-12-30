@@ -63,7 +63,14 @@ class KeepDamagedFile(private val note: String) : SupportSQLiteOpenHelper.Factor
         }
     }
 
-    private companion object {
-        const val DAMAGED = ".beschaedigt-"
+    companion object {
+        private const val DAMAGED = ".beschaedigt-"
+
+        /** Wurde [database] nach [since] (Epochen-Millisekunden) beiseitegelegt? */
+        fun damagedSince(database: File, since: Long): Boolean =
+            database.parentFile?.list().orEmpty().any { name ->
+                val time = name.removePrefix(database.name + DAMAGED)
+                time != name && (time.toLongOrNull() ?: return@any false) >= since
+            }
     }
 }

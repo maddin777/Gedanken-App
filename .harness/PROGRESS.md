@@ -21,7 +21,7 @@ Fehlersuche am Gerät: `adb logcat -s Gedanken` mitlaufen lassen (Abläufe ohne 
 - [x] 2. "In Arbeit": neue Spalte mit Umstellung der Datenbank auf Version 2, ein Eintrag markierbar, steht oben | Beleg: MigrationTest (alle Einträge der Version 1 bleiben), ThoughtDaoTest, ListModelTest, ListScreenTest, ScreenshotTest
 - [x] 3. ⏸ Rückblick "Geschafft" (Heute, Diese Woche), wieder öffnen möglich; danach Datenbank auf dem Handy sichern und App aktualisieren | Beleg: ReviewTest (Wochenanfang, Mitternacht, Zeitumstellung), ScreenshotTest, Einträge vor und nach dem Update gezählt
 - [x] 4. ⏸ Drive-Probe mit Testdaten am Pixel: Datei anlegen, nach App-Neustart überschreiben, kürzerer Inhalt, offline schreiben, in Google Tabellen öffnen | Beleg: docs/driveprobe.md vollständig mit Urteil; wird bei beiden Urteilen abgehakt
-- [ ] 5. Abgleich nach Drive: Excel-Datei erzeugen, nach Änderungen schreiben, Fehler zeigen und nachholen, Einrichten und Abschalten | Beleg: XlsxTest, DriveSyncTest, ListScreenTest, ManifestPermissionTest (weiter kein INTERNET)
+- [x] 5. Abgleich nach Drive: Excel-Datei erzeugen, nach Änderungen schreiben, Fehler zeigen und nachholen, Einrichten und Abschalten | Beleg: XlsxTest, DriveSyncTest, ListScreenTest, ManifestPermissionTest (weiter kein INTERNET)
 - [ ] 6. Durchlauf am Gerät mit dem Nutzer, README und Projektkarte, Gesamt-Check, `/harness-abschluss` | Beleg: docs/geraetetest.md, check.ps1 Exit 0, Prüfer-Urteil BESTANDEN
 
 ## Erledigt
@@ -66,8 +66,22 @@ Fehlersuche am Gerät: `adb logcat -s Gedanken` mitlaufen lassen (Abläufe ohne 
 - 30.12.2026, v0.2 Einheit 4: Drive-Probe am Pixel mit getrennter Probe-App und erfundenen Einträgen. Urteil: bestanden für den
   normalen Gebrauch, mit Einschränkung bei endgültig gelöschter Datei. Belege: docs/driveprobe.md, Rohdaten daneben, Download vom
   Server Byte für Byte gleich.
+- 30.12.2026, v0.2 Einheit 5: Abgleich nach Drive (Paket `drive/`): `xlsx()` baut die Datei, `DriveSync` schreibt zwei Sekunden nach
+  jeder Änderung und beim Öffnen, prüft die Ankunft, warnt und holt nach. Bildschirm "Drive" zum Einrichten und Abschalten. Belege:
+  check.ps1 Exit 0 mit 199 Tests, zwölf Gegenproben alle rot, Datei mit LibreOffice gelesen, Soll-Bilder angesehen. Am Gerät noch
+  nicht probiert, das gehört zu Einheit 6.
 
 ## Entscheidungen
+- 30.12.2026, v0.2 Einheit 5, Umsetzung: Neue Berechtigung `ACCESS_NETWORK_STATE` (nur nachsehen, ob es WLAN gibt), weiter kein
+  INTERNET. Gewarnt wird erst, wenn eine Fassung zehn Minuten unterwegs ist und es zuletzt 30 Sekunden am Stück WLAN gab. Wer nur
+  mobile Daten nutzt, bekommt deshalb nie die Warnung "kommt nicht an", nur "Unterwegs zu Drive".
+- 30.12.2026, v0.2 Einheit 5, bekannte Grenzen: (1) Speichert Google Tabellen oder jemand anders die Datei, während eine Fassung
+  unterwegs ist, kann "gespeichert" zu früh dastehen. (2) Geht die Uhr des Handys deutlich vor, kann nach mehreren schnellen
+  Änderungen eine falsche Warnung kommen, die nächste angekommene Änderung räumt sie weg. (3) Im Papierkorb wird die Datei weiter
+  beschrieben, das ist nicht erkennbar. (4) War die Datenbank beschädigt, bleibt die Tabelle unberührt, bis ein neuer Ort gewählt ist.
+- 30.12.2026, v0.2 Einheit 5, Tests: Wartet ein Robolectric-Test länger als etwa fünf Sekunden auf der gemeinsamen Uhr, brechen in
+  den folgenden Kachel-Tests die Aufnahmen ab. Das Zeichnen wartet dort, bis die neue Uhr die alte eingeholt hat. Kürzer warten oder
+  eine eigene Testuhr nehmen (ListScreenTest).
 - 30.12.2026, v0.2, aus der Drive-Probe für Einheit 5: "OK" beim Schreiben heißt nur "an Drive übergeben". Angekommen ist es, wenn die
   Änderungszeit der Datei danach über den Schreibzeitpunkt springt. Bleibt das mit Netz aus, muss die App es sagen und anbieten,
   den Ort neu zu wählen. Im Papierkorb kommt alles an, die App kann ihn nicht erkennen, das gehört in die README. Offen: Nutzer

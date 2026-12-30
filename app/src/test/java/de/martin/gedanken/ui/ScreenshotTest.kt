@@ -15,6 +15,9 @@ import de.martin.gedanken.data.Thought
 import de.martin.gedanken.data.OpenList
 import de.martin.gedanken.data.openList
 import de.martin.gedanken.data.review
+import de.martin.gedanken.drive.DriveActions
+import de.martin.gedanken.drive.DriveScreen
+import de.martin.gedanken.drive.DriveState
 import de.martin.gedanken.list.EditScreen
 import de.martin.gedanken.list.Editing
 import de.martin.gedanken.list.ListActions
@@ -66,8 +69,11 @@ class ScreenshotTest {
     private val noActions = CaptureActions({}, {}, {}, {}, {}, {})
 
     @Composable
-    private fun List(open: OpenList, notice: Notice? = null) =
-        ListScreen(open, doneToday = 3, notice, ListActions({}, {}, {}, {}, {}, {}, {}, {}))
+    private fun List(open: OpenList, notice: Notice? = null, driveNeedsUser: Boolean = false) =
+        ListScreen(open, doneToday = 3, driveNeedsUser, notice, ListActions({}, {}, {}, {}, {}, {}, {}, {}, {}))
+
+    @Composable
+    private fun Drive(state: DriveState, choiceFailed: Boolean = false) = DriveScreen(state, choiceFailed, DriveActions({}, {}, {}, {}))
 
     @Test
     fun listeHell() = shot("liste-hell") { List(open) }
@@ -85,6 +91,26 @@ class ScreenshotTest {
     @Test
     @Config(qualifiers = "+night")
     fun inArbeitDunkel() = shot("in-arbeit-dunkel") { List(working) }
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun listeMitDriveWarnung() = shot("liste-drive-warnung-dunkel") { List(open, driveNeedsUser = true) }
+
+    @Test
+    fun driveAus() = shot("drive-aus") { Drive(DriveState.Off, choiceFailed = true) }
+
+    @Test
+    fun driveGespeichert() = shot("drive-gespeichert") { Drive(DriveState.Saved(now)) }
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun driveKommtNichtAn() = shot("drive-kommt-nicht-an-dunkel") { Drive(DriveState.Missing) }
+
+    @Test
+    fun driveGrosseSchrift() {
+        RuntimeEnvironment.setFontScale(2f)
+        shot("drive-grosse-schrift") { Drive(DriveState.Protected) }
+    }
 
     @Test
     fun rueckblickHell() = shot("rueckblick-hell") { ReviewScreen(done, null, {}, {}, {}) }
@@ -108,7 +134,7 @@ class ScreenshotTest {
     @Test
     fun grosseSchrift() {
         RuntimeEnvironment.setFontScale(2f)
-        shot("liste-grosse-schrift") { List(working, Notice.Done(thoughts[0])) }
+        shot("liste-grosse-schrift") { List(working, Notice.Done(thoughts[0]), driveNeedsUser = true) }
     }
 
     @Test

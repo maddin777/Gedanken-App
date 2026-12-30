@@ -24,6 +24,9 @@ import de.martin.gedanken.capture.CaptureState
 import de.martin.gedanken.capture.Problem
 import de.martin.gedanken.data.FakeThoughtDao
 import de.martin.gedanken.data.Thought
+import de.martin.gedanken.drive.DriveSync
+import de.martin.gedanken.drive.FakeDriveFile
+import de.martin.gedanken.drive.MemorySyncStore
 import de.martin.gedanken.list.ListModel
 import de.martin.gedanken.speech.FakeSpeech
 import de.martin.gedanken.speech.SpeechEvent
@@ -31,8 +34,12 @@ import java.time.Instant
 import java.time.ZoneId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -42,6 +49,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /** Bedient die ganze App über ihre Oberfläche, nur Erkenner und Datenbank sind Attrappen. */
+@OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w411dp-h891dp-xhdpi")
 class ListScreenTest {
@@ -52,6 +60,13 @@ class ListScreenTest {
     private val now = Instant.parse("2026-12-29T11:00:00Z")
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val speech = FakeSpeech()
+    private val drive = FakeDriveFile()
+
+    /** Eigene Uhr für den Abgleich, die der Oberfläche läuft im Test nicht von allein weiter. */
+    private val driveScope = TestScope(UnconfinedTestDispatcher())
+
+    /** Was die Dateiauswahl liefert. */
+    private var chosen = "drive:1"
 
     @After
     fun stop() = scope.cancel()
@@ -60,7 +75,11 @@ class ListScreenTest {
         val dao = FakeThoughtDao(*thoughts)
         val flow = CaptureFlow({ speech }, dao, scope, "noch ohne Text", "nicht erkannt", {}, { now })
         val list = ListModel(dao, scope, { now }, { ZoneId.of("Europe/Berlin") })
-        compose.setContent { GedankenTheme { GedankenScreen(flow, list, onRecord = flow::start) } }
+        val sync = DriveSync(dao, drive, MemorySyncStore(), driveScope, UnconfinedTestDispatcher(driveScope.testScheduler), { true }, { false }, { now })
+        sync.start()
+        compose.setContent {
+            GedankenTheme { GedankenScreen(flow, list, sync, onRecord = flow::start, onChoosePlace = { sync.choose(chosen) }) }
+        }
         return dao
     }
 
@@ -139,6 +158,59 @@ class ListScreenTest {
 
         compose.onNodeWithText("Geschafft").performClick()
         compose.onNodeWithText("Zur Liste").performClick()
+        compose.onNodeWithText("Neuer Gedanke").assertIsDisplayed()
+    }
+
+    private fun waitForDrive() = compose.runOnIdle { driveScope.advanceTimeBy(10_000) }
+
+    @Test
+    fun `Drive einrichten, Stand sehen und abschalten`() {
+        show(thought(1, "Milch", 1))
+        compose.onNodeWithText("Drive").performClick()
+        compose.onNodeWithText("auch bei Google", substring = true).assertIsDisplayed()
+        chosen = "downloads:1"
+        compose.onNodeWithText("Ort in Drive wählen").performClick()
+        compose.onNodeWithText("Bitte wähle einen Ort in Google Drive.", substring = true).assertIsDisplayed()
+
+        chosen = "drive:1"
+        compose.onNodeWithText("Ort in Drive wählen").performClick()
+        compose.onNodeWithText("Bitte wähle einen Ort in Google Drive.", substring = true).assertDoesNotExist()
+        waitForDrive()
+        compose.onNodeWithText("In Drive gespeichert.", substring = true).assertIsDisplayed()
+        assertEquals(1, drive.written.size)
+
+        compose.onNodeWithText("Abgleich abschalten").performClick()
+        compose.onNodeWithText("Ort in Drive wählen").assertIsDisplayed()
+        compose.onNodeWithText("Zur Liste").performClick()
+        compose.onNodeWithText("Milch").assertIsDisplayed()
+    }
+
+    @Test
+    fun `scheitert die Tabelle, steht es dauerhaft in der Liste und führt zum Nachholen`() {
+        val dao = show(thought(1, "Milch", 1))
+        val alert = "Die Tabelle in Drive ist nicht aktuell. Hier antippen."
+        compose.onNodeWithText("Drive").performClick()
+        compose.onNodeWithText("Ort in Drive wählen").performClick()
+        waitForDrive()
+        compose.onNodeWithText("In Drive gespeichert.", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Zur Liste").performClick()
+        compose.onNodeWithText(alert).assertDoesNotExist()
+
+        drive.error = java.io.IOException("voll")
+        compose.runOnIdle { dao.all.value += Thought(2, "Brot", now) }
+        waitForDrive()
+        compose.onNodeWithText(alert, substring = true).assertIsDisplayed()
+        compose.mainClock.advanceTimeBy(60_000)
+        compose.onNodeWithText(alert).assertIsDisplayed()
+        compose.onNodeWithText("Brot").assertIsDisplayed()
+
+        compose.onNodeWithText(alert).performClick()
+        drive.error = null
+        compose.onNodeWithText("Nochmal versuchen").performClick()
+        waitForDrive()
+        compose.onNodeWithText("In Drive gespeichert.", substring = true).assertIsDisplayed()
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.onNodeWithText(alert).assertDoesNotExist()
         compose.onNodeWithText("Neuer Gedanke").assertIsDisplayed()
     }
 

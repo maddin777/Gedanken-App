@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.map
 class FakeThoughtDao(vararg start: Thought) : ThoughtDao {
     val all = MutableStateFlow(start.toList())
     var error: Exception? = null
+    var readError: Exception? = null
 
     /** Größer als 0, wenn es darauf ankommt, dass Speichern wie in echt einen Moment dauert. */
     var insertMillis = 0L
@@ -44,6 +45,7 @@ class FakeThoughtDao(vararg start: Thought) : ThoughtDao {
         return 0
     }
     override suspend fun stop(id: Long) = change(id) { it.copy(startedAt = null) }
+    override fun observeAll(): Flow<List<Thought>> = all.map { list -> readError?.let { throw it } ?: list }
     override fun observeOpen(): Flow<List<Thought>> = all.map { list -> list.filter { it.doneAt == null } }
 
     private fun change(id: Long, matches: (Thought) -> Boolean = { true }, edit: (Thought) -> Thought): Int {

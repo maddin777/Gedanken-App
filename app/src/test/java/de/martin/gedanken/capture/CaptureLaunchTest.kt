@@ -20,12 +20,19 @@ import de.martin.gedanken.MainActivity
 import de.martin.gedanken.data.FakeThoughtDao
 import de.martin.gedanken.data.Thought
 import de.martin.gedanken.data.ThoughtDao
+import de.martin.gedanken.drive.DriveFile
+import de.martin.gedanken.drive.FakeDriveFile
+import de.martin.gedanken.drive.PreferencesSyncStore
+import de.martin.gedanken.drive.SyncRecord
 import de.martin.gedanken.speech.FakeSpeech
 import de.martin.gedanken.speech.SpeechEvent
 import de.martin.gedanken.speech.SpeechFailure
 import de.martin.gedanken.speech.SpeechInput
 import java.time.Duration
 import java.time.Instant
+import java.util.zip.ZipInputStream
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -57,6 +64,9 @@ class CaptureLaunchTest {
         val dao = FakeThoughtDao(Thought(1, "geheimer Eintrag", Instant.now()))
         val speeches = mutableListOf<FakeSpeech>()
         override fun thoughts(): ThoughtDao = dao
+        val driveFile = FakeDriveFile()
+        override fun driveFile(): DriveFile = driveFile
+        override val io: CoroutineDispatcher = Dispatchers.Main.immediate
         override fun speechInput(): SpeechInput = FakeSpeech().also { speeches += it }
     }
 
@@ -123,6 +133,12 @@ class CaptureLaunchTest {
 
     private fun startedFrom(activity: Activity): Intent? = shadowOf(activity).nextStartedActivity
 
+    /**
+     * Nicht länger: Robolectric zeichnet im nächsten Test erst wieder, wenn dessen Uhr diese hier eingeholt hat. Ab fünf Sekunden
+     * bricht dort jede Aufnahme ab, weil das Mikrofon scheinbar nicht startet.
+     */
+    private fun waitForTable() = wait(Duration.ofSeconds(3))
+
     private fun wait(time: Duration = Duration.ZERO) = shadowOf(Looper.getMainLooper()).idleFor(time)
 
     @Test
@@ -148,6 +164,32 @@ class CaptureLaunchTest {
         val main = openByIcon()
         compose.onNodeWithText("Geschafft").performClick()
         compose.onNodeWithText("geheimer Eintrag").assertDoesNotExist()
+        main.pause().stop().restart().newIntent(Intent(Intent.ACTION_MAIN)).start().resume()
+        compose.onNodeWithText("geheimer Eintrag").assertIsDisplayed()
+    }
+
+    @Test
+    fun `ein Gedanke über die Kachel kommt in die Tabelle, auch wenn die App nie offen war`() {
+        PreferencesSyncStore(app).save(SyncRecord("drive:1", setUpAt = 0))
+        app.onCreate() // Android startet die App nur für die Kachel.
+        keyguard.setKeyguardLocked(true)
+        openByTile()
+        speak("aus der Kachel")
+        listening.single().emit(SpeechEvent.Finished)
+        waitForTable()
+        val zip = ZipInputStream(app.driveFile.written.last().inputStream())
+        val texts = generateSequence { zip.nextEntry }.map { zip.readBytes().decodeToString() }.toList()
+        assertTrue(texts.any { "aus der Kachel" in it && "geheimer Eintrag" in it })
+    }
+
+    @Test
+    fun `Öffnen der App holt eine offene Tabelle nach, und das Symbol führt aus Drive zurück zur Liste`() {
+        PreferencesSyncStore(app).save(SyncRecord("drive:1", setUpAt = 0, failed = true))
+        val main = openByIcon()
+        waitForTable()
+        assertEquals(1, app.driveFile.written.size)
+        compose.onNodeWithText("Drive").performClick()
+        compose.onNodeWithText("In Drive gespeichert.", substring = true).assertIsDisplayed()
         main.pause().stop().restart().newIntent(Intent(Intent.ACTION_MAIN)).start().resume()
         compose.onNodeWithText("geheimer Eintrag").assertIsDisplayed()
     }

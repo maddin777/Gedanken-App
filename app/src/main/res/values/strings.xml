@@ -36,6 +36,24 @@
     <string name="review_reopened">Wieder offen</string>
     <string name="review_close">Zur Liste</string>
 
+    <string name="drive_open">Drive</string>
+    <string name="drive_title">Google Drive</string>
+    <string name="drive_file_name" translatable="false">Gedanken.xlsx</string>
+    <string name="drive_off">Deine Liste kann als Excel-Tabelle in deinem Google Drive liegen, mit allen offenen und erledigten Gedanken. Du wählst einmal den Ort, danach hält die App sie aktuell.</string>
+    <string name="drive_privacy">Damit liegen deine Gedanken auch bei Google. Ändere sie nur hier in der App, sie überschreibt die Tabelle.</string>
+    <string name="drive_choose">Ort in Drive wählen</string>
+    <string name="drive_choose_again">Ort neu wählen</string>
+    <string name="drive_choice_failed">Das hat nicht geklappt. Bitte wähle einen Ort in Google Drive.</string>
+    <string name="drive_saved">In Drive gespeichert.\nStand: %1$s</string>
+    <string name="drive_sending">Unterwegs zu Drive. Ohne Internet kommt die Tabelle an, sobald das Handy wieder online ist.</string>
+    <string name="drive_failed">Die Tabelle ließ sich nicht schreiben. An deiner Liste auf dem Handy hat das nichts geändert.</string>
+    <string name="drive_missing">Die Tabelle kommt in Drive nicht an. Sieh nach, ob es die Datei noch gibt, oder wähle den Ort neu.</string>
+    <string name="drive_protected">Die Liste auf dem Handy war beschädigt. Die Tabelle in Drive bleibt deshalb als Sicherung, wie sie ist. Wähle einen neuen Ort, wenn es weitergehen soll.</string>
+    <string name="drive_retry">Nochmal versuchen</string>
+    <string name="drive_turn_off">Abgleich abschalten</string>
+    <string name="drive_turn_off_hint">Ändere deine Gedanken nur hier in der App, sie überschreibt die Tabelle. Beim Abschalten bleibt die Tabelle in Drive liegen.</string>
+    <string name="drive_alert">Die Tabelle in Drive ist nicht aktuell. Hier antippen.</string>
+
     <string name="list_done">Erledigt</string>
     <string name="list_undo">Rückgängig</string>
     <string name="list_damaged">Die alte Liste war beschädigt. Sie liegt gesichert auf dem Handy.</string>

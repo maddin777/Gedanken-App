@@ -59,6 +59,7 @@ class SpeechOnDeviceProbe {
         override suspend fun stopOthers(id: Long) = 0
         override suspend fun stop(id: Long) = 0
         override suspend fun reopen(id: Long) = 0
+        override fun observeAll() = emptyFlow<List<Thought>>()
         override fun observeDone() = emptyFlow<List<Thought>>()
         override fun observeOpen() = emptyFlow<List<Thought>>()
     }

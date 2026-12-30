@@ -27,6 +27,9 @@ import kotlinx.coroutines.launch
 /** [thought] ist der Eintrag, wie er beim Öffnen dastand. */
 data class Editing(val thought: Thought, val draft: String = thought.text)
 
+/** Bildschirme neben der Liste, von dort erreichbar. */
+enum class Page { LIST, REVIEW, DRIVE }
+
 sealed interface Notice {
     data class Done(val thought: Thought) : Notice
     data class Reopened(val thought: Thought) : Notice
@@ -60,8 +63,8 @@ class ListModel(
         combine(dao.observeDone(), everyMinute) { done, _ -> review(done, now(), zone()) }
             .stateIn(scope, SharingStarted.WhileSubscribed(), null)
 
-    private val mutableReviewing = MutableStateFlow(false)
-    val reviewing: StateFlow<Boolean> = mutableReviewing.asStateFlow()
+    private val mutablePage = MutableStateFlow(Page.LIST)
+    val page: StateFlow<Page> = mutablePage.asStateFlow()
 
     private val mutableEditing = MutableStateFlow<Editing?>(null)
     val editing: StateFlow<Editing?> = mutableEditing.asStateFlow()
@@ -96,12 +99,8 @@ class ListModel(
         show(Notice.Reopened(thought))
     }
 
-    fun openReview() {
-        mutableReviewing.value = true
-    }
-
-    fun closeReview() {
-        mutableReviewing.value = false
+    fun show(page: Page) {
+        mutablePage.value = page
     }
 
     /** Beginnt einen Eintrag und beendet damit den bisherigen. */

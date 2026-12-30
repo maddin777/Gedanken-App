@@ -6,6 +6,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -15,6 +16,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import de.martin.gedanken.capture.CaptureFlow
 import de.martin.gedanken.capture.MicStarter
 import de.martin.gedanken.list.ListModel
+import de.martin.gedanken.list.Page
 import de.martin.gedanken.ui.GedankenScreen
 import de.martin.gedanken.ui.GedankenTheme
 import kotlinx.coroutines.flow.combine
@@ -31,12 +33,26 @@ class MainActivity : ComponentActivity() {
     }
 
     private val mic = MicStarter(this) { flow }
+    private val drive get() = (application as GedankenApp).drive
+
+    /** Abbrechen liefert null und lässt alles, wie es ist. */
+    private val chooseDrivePlace = registerForActivityResult(ActivityResultContracts.CreateDocument(XLSX)) { uri ->
+        if (uri != null) drive.choose(uri.toString())
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            GedankenTheme { GedankenScreen(flow, list, onRecord = { mic.start(byButton = true) }) }
+            GedankenTheme {
+                GedankenScreen(
+                    flow,
+                    list,
+                    drive,
+                    onRecord = { mic.start(byButton = true) },
+                    onChoosePlace = { chooseDrivePlace.launch(getString(R.string.drive_file_name)) },
+                )
+            }
         }
         val rescued = (application as GedankenApp).rescued
         lifecycleScope.launch {
@@ -53,7 +69,12 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         flow.close()
-        list.closeReview()
+        list.show(Page.LIST)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        drive.refresh()
     }
 
     override fun onStop() {
@@ -65,6 +86,8 @@ class MainActivity : ComponentActivity() {
     }
 
     companion object {
+        private const val XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
         fun listIntent(context: Context): Intent =
             Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }

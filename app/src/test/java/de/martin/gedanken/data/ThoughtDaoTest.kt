@@ -67,6 +67,8 @@ class ThoughtDaoTest {
 
         assertEquals(listOf(context.getString(R.string.list_damaged)), openTexts())
         val kept = file.parentFile!!.listFiles()!!.single { "beschaedigt" in it.name && it.length() > 0 }
+        assertEquals(true, KeepDamagedFile.damagedSince(file, System.currentTimeMillis() - 60_000))
+        assertEquals("vor der Einrichtung zählt nicht", false, KeepDamagedFile.damagedSince(file, System.currentTimeMillis() + 60_000))
         assertArrayEquals(damaged, kept.readBytes())
         dao.insert(Thought(text = "geht weiter", createdAt = ten))
         database.close()

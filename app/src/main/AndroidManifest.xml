@@ -4,6 +4,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Nur nachsehen, ob es WLAN gibt, damit "kommt in Drive nicht an" kein Fehlalarm ist. Kein Zugriff aufs Internet. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <!-- Ohne diesen Eintrag sieht die App den Erkennungsdienst nicht und Android meldet
          "On-device recognition is not available". -->

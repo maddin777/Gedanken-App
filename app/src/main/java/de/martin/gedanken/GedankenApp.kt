@@ -4,14 +4,21 @@ import android.app.Application
 import android.os.SystemClock
 import android.util.Log
 import de.martin.gedanken.capture.CaptureFlow
+import de.martin.gedanken.data.KeepDamagedFile
 import de.martin.gedanken.data.ThoughtDao
 import de.martin.gedanken.data.ThoughtDatabase
+import de.martin.gedanken.drive.DriveFile
+import de.martin.gedanken.drive.DriveSync
+import de.martin.gedanken.drive.PreferencesSyncStore
+import de.martin.gedanken.drive.SafDriveFile
+import de.martin.gedanken.drive.isOnlineByWifi
 import de.martin.gedanken.list.ListModel
 import de.martin.gedanken.speech.AndroidRecognizer
 import de.martin.gedanken.speech.BufferedSpeechInput
 import de.martin.gedanken.speech.PhoneMicrophone
 import de.martin.gedanken.speech.RecognizerTurn
 import de.martin.gedanken.speech.SpeechInput
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -29,6 +36,8 @@ open class GedankenApp : Application() {
 
     /** In Tests durch Attrappen ersetzt. */
     protected open fun thoughts(): ThoughtDao = database.thoughts()
+    protected open fun driveFile(): DriveFile = SafDriveFile(this)
+    protected open val io: CoroutineDispatcher = Dispatchers.IO
     protected open fun speechInput(): SpeechInput = BufferedSpeechInput(
         PhoneMicrophone(),
         AndroidRecognizer(this),
@@ -37,6 +46,26 @@ open class GedankenApp : Application() {
         elapsedMillis = SystemClock::elapsedRealtime,
         log = { Log.i("Gedanken", it) },
     )
+
+    val drive by lazy {
+        DriveSync(
+            thoughts(),
+            driveFile(),
+            PreferencesSyncStore(this),
+            scope,
+            io,
+            online = { isOnlineByWifi(this) },
+            damagedSince = { KeepDamagedFile.damagedSince(getDatabasePath(ThoughtDatabase.FILE), it) },
+            onError = { Log.e("Gedanken", "Abgleich mit Drive gescheitert", it) },
+            log = { Log.i("Gedanken", it) },
+        )
+    }
+
+    /** Auch wenn nur die Kachel die App startet, soll ihr Gedanke in die Tabelle. */
+    override fun onCreate() {
+        super.onCreate()
+        drive.start()
+    }
 
     /**
      * Text, der sich nicht speichern ließ, während niemand hinsah. Nur die App zeigt ihn, nie der Aufnahme-Bildschirm der Kachel,

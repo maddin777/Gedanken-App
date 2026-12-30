@@ -10,21 +10,29 @@ import de.martin.gedanken.capture.CaptureFlow
 import de.martin.gedanken.capture.CaptureScreen
 import de.martin.gedanken.capture.CaptureState
 import de.martin.gedanken.capture.SavedHaptic
+import de.martin.gedanken.drive.DriveActions
+import de.martin.gedanken.drive.DriveScreen
+import de.martin.gedanken.drive.DriveSync
+import de.martin.gedanken.drive.needsUser
 import de.martin.gedanken.list.EditScreen
 import de.martin.gedanken.list.ListActions
 import de.martin.gedanken.list.ListModel
 import de.martin.gedanken.list.ListScreen
 import de.martin.gedanken.list.Notice
+import de.martin.gedanken.list.Page
 import de.martin.gedanken.list.ReviewScreen
 
 /** Die ganze App: Die Liste ist der Ruhezustand, Aufnehmen, Tippen und Bearbeiten liegen darüber. */
 @Composable
-fun GedankenScreen(flow: CaptureFlow, list: ListModel, onRecord: () -> Unit) {
+fun GedankenScreen(flow: CaptureFlow, list: ListModel, drive: DriveSync, onRecord: () -> Unit, onChoosePlace: () -> Unit) {
     val capture by flow.state.collectAsStateWithLifecycle()
     val editing by list.editing.collectAsStateWithLifecycle()
     val notice by list.notice.collectAsStateWithLifecycle()
     val review by list.review.collectAsStateWithLifecycle()
-    val reviewing by list.reviewing.collectAsStateWithLifecycle()
+    val page by list.page.collectAsStateWithLifecycle()
+    val driveState by drive.state.collectAsStateWithLifecycle()
+    val choiceFailed by drive.choiceFailed.collectAsStateWithLifecycle()
+    val toList = { list.show(Page.LIST) }
     val open by list.open.collectAsStateWithLifecycle()
 
     SavedHaptic(capture)
@@ -58,14 +66,23 @@ fun GedankenScreen(flow: CaptureFlow, list: ListModel, onRecord: () -> Unit) {
                 onCancel = list::cancelEdit,
             )
         }
-        reviewing -> {
-            BackHandler(onBack = list::closeReview)
-            ReviewScreen(review, notice, onReopen = list::reopen, onUndo = list::undo, onClose = list::closeReview)
+        page == Page.REVIEW -> {
+            BackHandler(onBack = toList)
+            ReviewScreen(review, notice, onReopen = list::reopen, onUndo = list::undo, onClose = toList)
+        }
+        page == Page.DRIVE -> {
+            BackHandler(onBack = toList)
+            DriveScreen(
+                driveState,
+                choiceFailed,
+                DriveActions(onChoose = onChoosePlace, onRetry = drive::retry, onTurnOff = drive::turnOff, onClose = toList),
+            )
         }
         else -> savedState.SaveableStateProvider("Liste") {
             ListScreen(
                 open,
                 doneToday = review?.today ?: 0,
+                driveNeedsUser = driveState.needsUser,
                 notice,
                 ListActions(
                     onCheck = list::check,
@@ -73,7 +90,8 @@ fun GedankenScreen(flow: CaptureFlow, list: ListModel, onRecord: () -> Unit) {
                     onEdit = list::edit,
                     onStart = list::start,
                     onStop = list::stop,
-                    onReview = list::openReview,
+                    onReview = { list.show(Page.REVIEW) },
+                    onDrive = { list.show(Page.DRIVE) },
                     onRecord = onRecord,
                     onType = flow::type,
                 ),
