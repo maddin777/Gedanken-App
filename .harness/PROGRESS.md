@@ -4,8 +4,10 @@
 > Nach jeder fertigen Einheit aktualisieren. Eine frische Sitzung muss allein hieraus weitermachen koennen.
 
 ## Aktuell
-Vertrag v0.2 ist seit 30.12.2026 `aktiv`. Nächste Einheit steht im Plan. Auf dem Pixel läuft noch Version 0.1 (4c4e795), sie liegt
-auch in einem privaten GitHub-Repo, Push nur auf Anweisung. Offene Kleinigkeiten aus v0.1 stehen unter Entscheidungen (30.12.2026).
+Vertrag v0.2 ist seit 30.12.2026 `aktiv`. Nächste Einheit steht im Plan. Auf dem Pixel ist Version 0.2.0 (2344fef) installiert.
+Vorher gesichert: `files/sicherung-v0.1/` im App-Ordner (alle drei Datenbankdateien, geprüft: 30 Einträge, 4 offen, 26 erledigt,
+Prüfsumme 52ef810a573e1c65). Die Umstellung läuft beim ersten Öffnen, danach nachzählen. Die Sicherung ist der einzige Rückweg,
+Version 0.1 öffnet die neue Datenbank nicht. GitHub hat noch Version 0.1, Push nur auf Anweisung. Offene Kleinigkeiten aus v0.1 stehen unter Entscheidungen (30.12.2026).
 Nach gewollten Änderungen am Aussehen Soll-Bilder neu aufnehmen (`gradlew testDebugUnitTest -PneueBilder`) und ansehen.
 In der Datenbank auf dem Handy stehen schon echte Einträge des Nutzers: nur mit `adb install -r` aktualisieren, nie
 deinstallieren oder App-Daten löschen.
@@ -58,6 +60,9 @@ Fehlersuche am Gerät: `adb logcat -s Gedanken` mitlaufen lassen (Abläufe ohne 
 - 30.12.2026, v0.2 Einheit 2: "In Arbeit" mit Datenbank-Version 2 (Spalte `startedAt`). Belege: check.ps1 Exit 0 mit 148 Tests,
   MigrationTest legt eine Datei nach dem eingecheckten Schema 1 an und vergleicht danach jedes Feld aller Zeilen, `1.json`
   unverändert, acht eingebaute Fehler alle erkannt, vier Bilder angesehen.
+- 30.12.2026, v0.2 Einheit 3, Code (2344fef): Rückblick "Geschafft", wieder öffnen mit "Rückgängig". Belege: check.ps1 Exit 0 mit
+  161 Tests, ReviewTest (Montag 0 Uhr, Jahreswechsel, beide Zeitumstellungen), sechs eingebaute Fehler alle erkannt, Bilder
+  angesehen.
 
 ## Entscheidungen
 - 30.12.2026, v0.2: "In Arbeit" gilt für die ganze Tabelle, auch für abgehakte Einträge. So bringt "Rückgängig" den Zustand
