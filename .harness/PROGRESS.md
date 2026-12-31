@@ -68,6 +68,9 @@ Fehlersuche am Gerät: `adb logcat -s Gedanken` mitlaufen lassen (Abläufe ohne 
   behoben. Belege: docs/geraetetest.md, check.ps1 Exit 0 mit 209 Tests, 28 Gegenproben zu Einheit 5 und 6 alle rot.
 
 ## Entscheidungen
+- 31.12.2026: Vier neue Harness-Regeln auf Wunsch des Nutzers, in der Vorlage `claude-harness` und hier: erst nachstellen, dann
+  beheben; stille Fehler direkt nach der riskantesten Einheit suchen; kein Abschluss ohne Eintrag im Fehlerlog; neuer Vertrag, neue
+  Sitzung. Anlässe stehen in `.harness/FEHLERLOG.md`.
 - 30.12.2026, v0.2, Prüfung von 4879782: BESTANDEN (frischer Klon, 201 Tests, zehn Gegenproben rot), stille Fehler 0 hoch, 3 mittel,
   1 niedrig. Vier
   Befunde auf Wunsch des Nutzers behoben: Die Zeit mit WLAN zählt über Neustarts der App (`onlineMillis`). Nach beschädigter Liste
